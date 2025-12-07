@@ -40,12 +40,64 @@
             <section class="card" id="index-section">
                 <h2 data-i18n="indexRepository">📚 Index Repository</h2>
                 <p class="description" data-i18n="indexRepositoryDesc">Index your repository to enable code analysis. This creates a searchable index of your codebase.</p>
-                <div class="form-group">
-                    <label for="repo-dir" data-i18n="repositoryPath">Repository Path:</label>
-                    <input type="text" id="repo-dir" placeholder="C:\Users\57811\my-portfolio" value="C:\Users\57811\my-portfolio">
-                    <button id="index-btn" class="btn btn-primary" data-i18n="indexRepositoryBtn">Index Repository</button>
+                
+                <!-- Tabs for different indexing methods -->
+                <div class="index-tabs">
+                    <button class="tab-btn active" data-tab="upload" data-i18n="uploadTab">📤 Upload Folder (ZIP)</button>
+                    <button class="tab-btn" data-tab="git" data-i18n="gitTab">🔗 Git URL</button>
+                    <button class="tab-btn" data-tab="path" data-i18n="pathTab">📁 Enter Path</button>
                 </div>
-                <div id="index-status" class="status"></div>
+                
+                <!-- Upload Tab -->
+                <div id="upload-tab" class="tab-content active">
+                    <div class="form-group">
+                        <label for="repo-file" data-i18n="uploadFile">Upload ZIP File:</label>
+                        <input type="file" id="repo-file" accept=".zip" style="margin-bottom: 10px;">
+                        <small data-i18n="uploadHint">Compress your folder as a ZIP file and upload it</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="repo-name" data-i18n="repoName">Repository Name (optional):</label>
+                        <input type="text" id="repo-name" placeholder="my-project">
+                    </div>
+                    <button id="upload-btn" class="btn btn-primary" data-i18n="uploadAndIndexBtn">Upload and Index</button>
+                    <div id="upload-status" class="status"></div>
+                </div>
+                
+                <!-- Git URL Tab -->
+                <div id="git-tab" class="tab-content" style="display: none;">
+                    <div class="form-group">
+                        <label for="git-url" data-i18n="gitUrl">Git Repository URL:</label>
+                        <input type="text" id="git-url" placeholder="https://github.com/user/repo">
+                        <small data-i18n="gitUrlHint">Enter a Git repository URL (GitHub, GitLab, etc.)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="git-repo-name" data-i18n="repoName">Repository Name (optional):</label>
+                        <input type="text" id="git-repo-name" placeholder="my-project">
+                    </div>
+                    <div class="form-group">
+                        <label for="git-branch" data-i18n="gitBranch">Branch (optional):</label>
+                        <input type="text" id="git-branch" placeholder="main">
+                        <small data-i18n="gitBranchHint">Leave empty for default branch (main/master)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="git-token" data-i18n="gitToken">Access Token (optional):</label>
+                        <input type="password" id="git-token" placeholder="ghp_xxxxxxxxxxxx">
+                        <small data-i18n="gitTokenHint">Required for private repositories. GitHub: Personal Access Token, GitLab: Access Token</small>
+                    </div>
+                    <button id="clone-btn" class="btn btn-primary" data-i18n="cloneAndIndexBtn">Clone and Index</button>
+                    <div id="clone-status" class="status"></div>
+                </div>
+                
+                <!-- Path Tab -->
+                <div id="path-tab" class="tab-content" style="display: none;">
+                    <div class="form-group">
+                        <label for="repo-dir" data-i18n="repositoryPath">Repository Path:</label>
+                        <input type="text" id="repo-dir" placeholder="/path/to/repository">
+                        <small data-i18n="pathHint">Enter the path to your repository (for Docker/Server environments)</small>
+                    </div>
+                    <button id="index-btn" class="btn btn-primary" data-i18n="indexRepositoryBtn">Index Repository</button>
+                    <div id="index-status" class="status"></div>
+                </div>
             </section>
 
             <!-- Chat Section -->
