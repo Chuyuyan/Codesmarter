@@ -8,15 +8,6 @@ from typing import Dict
 _in_memory_stores: Dict[str, 'FaissStore'] = {}
 
 class FaissStore:
-    # def __init__(self, repo_id: str, base_dir="data/index"):
-    #     self.repo_id = repo_id
-    #     self.base = Path(base_dir) / repo_id
-    #     self.base.mkdir(parents=True, exist_ok=True)
-    #     self.meta_path = self.base / "meta.json"
-    #     self.index_path = self.base / "faiss.index"
-    #     self.model = SentenceTransformer("bge-m3")  # 中文英文都稳
-    #     self.index = None
-    #     self.metas = []
     def __init__(self, repo_id: str, base_dir: str = "data/index", in_memory: bool = False):
         """
         repo_id  : 用仓库名当索引子目录（例如 'my-portfolio'）
@@ -40,11 +31,13 @@ class FaissStore:
             # Register in global registry
             _in_memory_stores[repo_id] = self
 
-        # 向量模型（中英都稳），用于把代码片段编码成向量
-        self.model = SentenceTransformer(r"C:\Users\57811\models\all-MiniLM-L6-v2")
-        #self.model = SentenceTransformer("bge-m3")
-        #self.model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
-        
+        # Embedding model used to encode code chunks into vectors.
+        # Loaded by name so sentence-transformers fetches/caches it automatically;
+        # override with EMBEDDING_MODEL (a model name or a local path) if you host
+        # your own weights offline.
+        model_name = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+        self.model = SentenceTransformer(model_name)
+
 
         self.index = None
         self.metas = []
