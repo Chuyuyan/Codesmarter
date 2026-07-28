@@ -3,14 +3,169 @@ from typing import List, Dict, Set, Optional
 import fnmatch
 from backend.config import CHUNK_LINES, DEFAULT_IGNORE_PATTERNS
 
-# Tree-sitter imports (optional - fallback if not available)
+# Tree-sitter: real AST-based chunking (falls back to regex/line chunking if unavailable)
 try:
-    import tree_sitter
     from tree_sitter import Language, Parser
+    import tree_sitter_python as _tsp
+    import tree_sitter_javascript as _tsjs
+    import tree_sitter_typescript as _tsts
     TREE_SITTER_AVAILABLE = True
-except ImportError:
+except Exception as _e:  # missing wheels, ABI mismatch, etc.
     TREE_SITTER_AVAILABLE = False
-    print("[parser] tree-sitter not available, using fallback line-based chunking")
+    print(f"[parser] tree-sitter unavailable ({_e}); using regex/line-based chunking")
+
+# Lazily-built Language + Parser objects, keyed by grammar name.
+_TS_LANGUAGES: Dict[str, "Language"] = {}
+_TS_PARSERS: Dict[str, "Parser"] = {}
+
+# File extension -> tree-sitter grammar
+TS_EXT_TO_LANG = {
+    ".py": "python",
+    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+    ".ts": "typescript",
+    ".tsx": "tsx",
+}
+
+# Top-level definition node types -> chunk label, per grammar
+TS_SIMPLE_TYPES = {
+    "python": {"function_definition": "function", "class_definition": "class"},
+    "javascript": {
+        "function_declaration": "function",
+        "generator_function_declaration": "function",
+        "class_declaration": "class",
+    },
+    "typescript": {
+        "function_declaration": "function",
+        "generator_function_declaration": "function",
+        "class_declaration": "class",
+        "abstract_class_declaration": "class",
+        "interface_declaration": "interface",
+        "enum_declaration": "enum",
+    },
+}
+TS_SIMPLE_TYPES["tsx"] = TS_SIMPLE_TYPES["typescript"]
+
+# Nodes that wrap a definition (decorators / export) — we index the whole wrapper.
+TS_WRAPPERS = {
+    "python": {"decorated_definition"},
+    "javascript": {"export_statement"},
+    "typescript": {"export_statement"},
+    "tsx": {"export_statement"},
+}
+
+# Method-like nodes to also extract from inside a class (finer retrieval granularity).
+TS_METHOD_TYPES = {"function_definition", "method_definition", "method_signature"}
+
+
+def _ts_language(grammar: str):
+    if grammar in _TS_LANGUAGES:
+        return _TS_LANGUAGES[grammar]
+    if grammar == "python":
+        lang = Language(_tsp.language())
+    elif grammar == "javascript":
+        lang = Language(_tsjs.language())
+    elif grammar == "typescript":
+        lang = Language(_tsts.language_typescript())
+    elif grammar == "tsx":
+        lang = Language(_tsts.language_tsx())
+    else:
+        return None
+    _TS_LANGUAGES[grammar] = lang
+    return lang
+
+
+def _ts_parser(grammar: str):
+    if grammar not in _TS_PARSERS:
+        _TS_PARSERS[grammar] = Parser(_ts_language(grammar))
+    return _TS_PARSERS[grammar]
+
+
+def _ts_contains(node, types) -> bool:
+    """Does any descendant of `node` have one of `types`?"""
+    stack = list(node.children)
+    while stack:
+        n = stack.pop()
+        if n.type in types:
+            return True
+        stack.extend(n.children)
+    return False
+
+
+def _ts_classify(node, grammar: str) -> Optional[str]:
+    simple = TS_SIMPLE_TYPES[grammar]
+    if node.type in simple:
+        return simple[node.type]
+    # `const Foo = () => {}` / `const bar = function() {}`
+    if node.type in ("lexical_declaration", "variable_declaration"):
+        if _ts_contains(node, ("arrow_function", "function_expression", "function")):
+            return "function"
+    return None
+
+
+def _ts_emit(node, label, lines, file_str, chunks):
+    start = node.start_point[0] + 1
+    end = node.end_point[0] + 1
+    chunks.append({
+        "file": file_str,
+        "start": start,
+        "end": end,
+        "snippet": "\n".join(lines[start - 1:end]),
+        "type": label,
+    })
+
+
+def _ts_emit_methods(class_node, lines, file_str, chunks):
+    """Index each method inside a class as its own chunk."""
+    stack = list(class_node.children)
+    while stack:
+        n = stack.pop()
+        if n.type in TS_METHOD_TYPES:
+            _ts_emit(n, "method", lines, file_str, chunks)
+            continue  # don't descend into the method body
+        stack.extend(n.children)
+
+
+def treesitter_chunks(file_path: Path, text: str) -> List[Dict]:
+    """
+    Chunk source into semantic units (functions, classes, methods, interfaces)
+    using a real tree-sitter AST. Returns [] if tree-sitter can't handle the file,
+    so callers can fall back to regex/line-based chunking.
+    """
+    if not TREE_SITTER_AVAILABLE:
+        return []
+    grammar = TS_EXT_TO_LANG.get(file_path.suffix.lower())
+    if not grammar:
+        return []
+    try:
+        tree = _ts_parser(grammar).parse(text.encode("utf-8"))
+    except Exception as e:
+        print(f"[parser] tree-sitter parse failed for {file_path}: {e}")
+        return []
+
+    root = tree.root_node
+    lines = text.splitlines()
+    file_str = str(file_path)
+    wrappers = TS_WRAPPERS[grammar]
+    chunks: List[Dict] = []
+
+    for child in root.children:
+        if child.type in wrappers:
+            label = None
+            for inner in child.children:
+                label = _ts_classify(inner, grammar)
+                if label:
+                    break
+            if label:
+                _ts_emit(child, label, lines, file_str, chunks)  # include export/decorator lines
+                if label == "class":
+                    _ts_emit_methods(child, lines, file_str, chunks)
+            continue
+        label = _ts_classify(child, grammar)
+        if label:
+            _ts_emit(child, label, lines, file_str, chunks)
+            if label == "class":
+                _ts_emit_methods(child, lines, file_str, chunks)
+    return chunks
 
 def load_gitignore(root: Path) -> Set[str]:
     """Load patterns from .gitignore if it exists"""
@@ -114,53 +269,32 @@ def iter_text_files(root: Path, ignore_patterns: Set[str] = None):
             seen_files.add(str(p))
             yield p
 
-def get_language_parser(file_path: Path) -> Optional[Parser]:
-    """Get appropriate tree-sitter parser for the file type"""
-    if not TREE_SITTER_AVAILABLE:
-        return None
-    
-    ext = file_path.suffix.lower()
-    language_map = {
-        '.py': 'python',
-        '.js': 'javascript',
-        '.ts': 'javascript',  # TypeScript uses JavaScript parser
-        '.jsx': 'javascript',
-        '.tsx': 'javascript',
-    }
-    
-    lang_name = language_map.get(ext)
-    if not lang_name:
-        return None
-    
-    try:
-        # Try to load language (this requires tree-sitter languages to be built)
-        # For now, we'll use a simpler approach that works without building
-        # In production, you'd build the languages first
-        return None  # Will fallback to line-based for now
-    except Exception as e:
-        print(f"[parser] Could not load tree-sitter parser for {ext}: {e}")
-        return None
-
 def semantic_chunks(file_path: Path) -> List[Dict]:
     """
-    Extract semantic chunks from code using pattern-based semantic extraction.
-    Falls back to line-based chunking if semantic extraction fails.
-    Note: Uses regex patterns for semantic extraction (works without tree-sitter).
+    Extract semantic chunks (functions / classes / methods) from a source file.
+
+    Strategy, in order of preference:
+      1. Real tree-sitter AST parsing (Python / JS / TS / TSX).
+      2. Lightweight regex extraction (if tree-sitter is unavailable or yields nothing).
+      3. Line-based fixed-size chunks (last-resort fallback for any text file).
     """
     ext = file_path.suffix.lower()
     text = file_path.read_text(encoding="utf-8", errors="ignore")
     lines = text.splitlines()
-    
-    chunks = []
-    
-    # Use pattern-based semantic extraction (works without tree-sitter)
+
+    # 1. Tree-sitter AST (preferred)
+    chunks = treesitter_chunks(file_path, text)
+    if chunks:
+        return chunks
+
+    # 2. Regex-based semantic extraction (fallback when AST is unavailable)
     if ext in ['.py', '.js', '.ts', '.jsx', '.tsx']:
         chunks = extract_semantic_units(file_path, text, lines, ext)
-    
-    # Fallback to line-based if semantic extraction didn't work
+
+    # 3. Line-based fallback
     if not chunks:
         return fallback_line_chunks(file_path)
-    
+
     return chunks
 
 def extract_semantic_units(file_path: Path, text: str, lines: List[str], ext: str) -> List[Dict]:
@@ -324,7 +458,10 @@ def slice_repo(repo_dir: str, use_semantic: bool = True) -> List[Dict]:
             # Check if we got semantic chunks (function/class) vs fallback (lines)
             if chunks:
                 # Check if any chunk is semantic (not all are "lines")
-                has_semantic = any(c.get("type") in ["function", "class"] for c in chunks)
+                has_semantic = any(
+                    c.get("type") in ["function", "class", "method", "interface", "enum"]
+                    for c in chunks
+                )
                 if has_semantic:
                     semantic_count += len(chunks)
                     results.extend(chunks)

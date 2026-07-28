@@ -1,18 +1,26 @@
-﻿flask
-flask-sqlalchemy    # Database ORM
-flask-cors          # CORS support
-requests
-python-dotenv
-faiss-cpu           # Windows 平台安装 FAISS（做向量检索）
-sentence-transformers
-ripgrep-python      # 用 Python 版本的 ripgrep（可选；你系统已有 rg.exe 可以不装）
-openai
-pyjwt               # JWT token support
-werkzeug            # Password hashing (usually comes with Flask)
-tree-sitter         # AST parsing for semantic code chunking
-tree-sitter-python  # Python language support
-tree-sitter-javascript  # JavaScript/TypeScript language support
-watchdog            # File system watching for auto-sync
-twilio              # SMS sending via Twilio
-python-dotenv       # Environment variable management
+# Web framework
+flask
+flask-cors                 # CORS support
+flask-sqlalchemy           # ORM for the multi-tenant user/repo store
+werkzeug                   # password hashing (ships with Flask)
+pyjwt                      # JWT auth
+gunicorn                   # production WSGI server
 
+# Retrieval
+faiss-cpu                  # vector similarity search
+sentence-transformers      # code embeddings (all-MiniLM-L6-v2 by default)
+tree-sitter>=0.23          # real AST parsing for semantic chunking
+tree-sitter-python>=0.23   # Python grammar
+tree-sitter-javascript>=0.23   # JavaScript / JSX grammar
+tree-sitter-typescript>=0.23   # TypeScript / TSX grammar
+# NOTE: keyword search uses the `ripgrep` (rg) binary — install it separately
+#       (e.g. `brew install ripgrep`) and make sure `rg` is on your PATH.
+
+# LLM providers (OpenAI-compatible clients: DeepSeek / OpenAI / Qwen / ...)
+openai
+requests
+
+# Runtime
+python-dotenv              # load configuration from .env
+watchdog                   # file-watching for incremental re-indexing
+twilio                     # optional: SMS notifications
