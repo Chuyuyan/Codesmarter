@@ -1,109 +1,159 @@
 # Codesmarter
 
-A Cursor-like AI coding assistant, built from scratch. Codesmarter indexes a
-codebase, retrieves the most relevant code for a question using hybrid semantic +
-keyword search, and uses an LLM to answer, refactor, generate, and document —
-delivered through both a **web UI** and a **VS Code extension**.
+A Cursor-like AI coding assistant, built from scratch — it indexes a codebase,
+retrieves the most relevant code for a question, and uses an LLM to answer,
+refactor, and generate code, through both a **web UI** and a **VS Code extension**.
 
-> Personal project exploring how tools like Cursor and Copilot work under the
-> hood: semantic code chunking, vector retrieval, and LLM orchestration.
+> A personal project to understand how tools like Cursor and Copilot actually work
+> under the hood: semantic code chunking, hybrid retrieval, and LLM orchestration —
+> end to end, no framework doing the hard parts for me.
 
 ---
 
-## What it does
+## The problem
 
-- **Index a repository** into a searchable vector store, with automatic
-  re-indexing when files change.
-- **Ask questions in natural language** ("How does auth work here?") and get
-  answers grounded in your actual code, with file/line citations.
-- **Refactor, generate, test, and document** code through dedicated endpoints.
-- **Use it where you code** — a VS Code extension, plus a standalone web UI.
+If you ask a question over a large codebase, **pure vector search isn't enough.**
 
-## Architecture
+Embeddings capture *meaning* — "where do we validate auth tokens?" finds the right
+area even if the code never says "auth token." But they're fuzzy about **exact
+symbols**: search for `verifyToken` and a vector index may rank a *semantically
+similar* function above the one literally named `verifyToken`. Keyword search has
+the opposite problem — `ripgrep` finds `verifyToken` instantly but understands
+nothing about meaning.
 
+Codesmarter combines both, over code that's been chunked along **real syntax
+boundaries** so retrieved snippets are whole functions and classes, not arbitrary
+120-line windows.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Repository] --> B[Tree-sitter<br/>AST chunking]
+    B --> C[Embeddings<br/>+ FAISS index]
+    Q[Question] --> D[Semantic search<br/>FAISS]
+    Q --> E[Keyword search<br/>ripgrep]
+    C --> D
+    A --> E
+    D --> F[Fuse & rank]
+    E --> F
+    F --> G[LLM<br/>answer · refactor · generate]
+    G --> H[Web UI / VS Code]
 ```
-  VS Code Extension  ─┐
-                      ├─►  Flask API  ─►  Retrieval  ─►  LLM  ─►  Answer
-  Web UI  ────────────┘                 (FAISS +          (DeepSeek /
-                                          ripgrep)          OpenAI / …)
-```
 
-Retrieval is **hybrid**: semantic similarity (sentence-transformer embeddings in
-a FAISS index) is fused with fast keyword search (ripgrep), then expanded to
-whole-function/class boundaries so the LLM gets complete, citable context.
+## Design decisions
 
-Code is chunked **semantically** using tree-sitter (parsing functions and classes
-as units), with a regex fallback for unsupported languages.
+**1. Hybrid retrieval (semantic + lexical).**
+Vector recall (FAISS `IndexFlatIP` over L2-normalised MiniLM embeddings = cosine
+similarity) is fused with `ripgrep` keyword hits. The fusion is deliberately
+simple and explainable: a vector hit whose file also appears in the ripgrep
+results gets a ranking boost, so exact symbol matches surface without throwing
+away semantic recall. This directly fixes the "`verifyToken` ranked below a
+lookalike" failure above.
+
+**2. Syntax-aware chunking with tree-sitter.**
+Code is parsed into an AST and split along **function / class / method** boundaries
+(Python, JavaScript, TypeScript, JSX/TSX). A large class is indexed both as a whole
+*and* as individual methods, giving coarse and fine retrieval granularity. If
+tree-sitter can't handle a file, it degrades gracefully to regex extraction, then
+to fixed-size line chunks — so indexing never hard-fails on an unknown file type.
+
+**3. Provider-agnostic LLM layer.**
+DeepSeek, OpenAI, Anthropic, and Qwen sit behind one interface with caching and
+retry, so switching models is a config change, not a code change.
+
+**4. Incremental, low-latency updates.**
+A `watchdog` file-watcher re-indexes only changed files instead of rebuilding the
+whole index, keeping search fresh while you edit.
+
+## Results
+
+Illustrative, measured on **this repository** (not a load benchmark):
+
+- **125** source files → **~590** semantic chunks in a single indexing pass,
+  **0** tree-sitter parse failures across Python / JS / TS / TSX.
+- Chunks map to real units — e.g. a 157-line `FaissStore` class is indexed as the
+  class plus each of its 7 methods, so a query like *"how are chunks removed from
+  the index?"* retrieves `remove_chunks_by_file` directly.
 
 ## Tech stack
 
-| Layer      | Tools |
-|------------|-------|
-| Backend    | Python, Flask, streaming responses |
-| Retrieval  | FAISS, sentence-transformers (`all-MiniLM-L6-v2`), ripgrep |
-| Parsing    | tree-sitter (Python / JS / TS), regex fallback |
-| LLM        | Provider-agnostic — DeepSeek (default), OpenAI, Anthropic, Qwen |
-| Watching   | watchdog (debounced auto-sync) |
-| Auth       | JWT, scrypt password hashing, per-user repo isolation |
-| Clients    | VS Code extension (TypeScript), vanilla-JS web UI |
+| Layer     | Tools |
+|-----------|-------|
+| Backend   | Python, Flask, streaming (SSE) responses |
+| Retrieval | FAISS, sentence-transformers (`all-MiniLM-L6-v2`), ripgrep |
+| Parsing   | tree-sitter (Python / JavaScript / TypeScript) |
+| LLM       | DeepSeek · OpenAI · Anthropic · Qwen (pluggable) |
+| Watching  | watchdog (debounced incremental re-index) |
+| Auth      | JWT, scrypt password hashing, per-user repo isolation |
+| Clients   | VS Code extension (TypeScript), vanilla-JS web UI |
 
 ## Project structure
 
 ```
 backend/
   app.py            # Flask server — all API endpoints
-  config.py         # Provider/model configuration
-  modules/          # ~35 feature modules:
-                    #   parser, vector_store, search, llm_api, cache,
-                    #   code_completion, code_generation, test_generation,
-                    #   documentation_generation, file_watcher, user_auth, …
+  config.py         # provider / model / retrieval configuration
+  modules/          # parser (tree-sitter), vector_store (FAISS), search (hybrid),
+                    # llm_api, cache, file_watcher, user_auth, … (~35 modules)
 vscode-extension/   # TypeScript VS Code client
-static/ templates/  # Web UI
+static/ templates/  # web UI
 scripts/            # DB migration / inspection utilities
-tests/              # Test suite + fixtures
+tests/              # test scripts + fixtures
 docs/               # PROJECT_OVERVIEW.md, ARCHITECTURE.md
 ```
 
-## Getting started
+## Running it locally
 
-Requires Python 3.10+ and an API key for at least one LLM provider.
+**Prerequisites:** Python 3.10+, [`ripgrep`](https://github.com/BurntSushi/ripgrep)
+on your `PATH` (`brew install ripgrep` / `apt install ripgrep`), and an API key for
+at least one LLM provider.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
+# 1. install
+python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
 
-Create a `.env` in the project root (see `docs/` for all options):
+# 2. configure
+cp .env.example .env      # then set DEEPSEEK_API_KEY (or another provider)
 
-```env
-LLM_PROVIDER=deepseek
-DEEPSEEK_API_KEY=your_key_here
-```
-
-Run the server (serves the API and web UI on **http://127.0.0.1:5050**):
-
-```bash
+# 3. run — serves the API and web UI on http://127.0.0.1:5050
 python backend/app.py
 ```
 
-For the VS Code extension, see [`vscode-extension/SETUP.md`](vscode-extension/SETUP.md).
+The embedding model downloads automatically on first run. For the VS Code
+extension, see [`vscode-extension/SETUP.md`](vscode-extension/SETUP.md).
 
-## API highlights
+### API highlights
 
-| Endpoint            | Purpose |
-|---------------------|---------|
-| `POST /index_repo`  | Index a repository into the vector store |
-| `POST /search`      | Hybrid semantic + keyword code search |
-| `POST /chat`        | Ask a question, get a cited answer (streaming) |
-| `POST /refactor`    | Before/after refactoring suggestions |
-| `POST /generate`    | Generate code (also `/generate_tests`, `/generate_docs`) |
-| `GET  /health`      | Health check |
+| Endpoint           | Purpose |
+|--------------------|---------|
+| `POST /index_repo` | index a repository into the vector store |
+| `POST /search`     | hybrid semantic + keyword code search |
+| `POST /chat`       | ask a question, get a cited answer (streaming) |
+| `POST /refactor`   | before/after refactoring suggestions |
+| `POST /generate`   | generate code (also `/generate_tests`, `/generate_docs`) |
+| `GET  /health`     | health check |
 
-Full endpoint list and design notes: [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md).
+## Testing
+
+`tests/` holds the unit and integration scripts written while building the
+retrieval, chunking, and API layers. Run one with:
+
+```bash
+python -m pytest tests/test_semantic_chunking.py
+```
+
+## Trade-offs & future work
+
+- **Fusion is intentionally simple** (file-overlap boost). A learned or
+  reciprocal-rank-fusion ranker would improve precision on large repos.
+- **`IndexFlatIP` is exact** — great up to ~10⁵ chunks; a larger corpus would want
+  an approximate FAISS index (IVF/HNSW).
+- **No CI yet** — adding GitHub Actions to run the test suite is the next step.
 
 ## Notes
 
 This is a learning project, not a production service. It was built to understand
-the retrieval-augmented-generation pipeline behind modern AI coding tools —
-chunking, embedding, hybrid retrieval, and LLM orchestration — end to end.
+the retrieval-augmented pipeline behind modern AI coding tools — chunking,
+embedding, hybrid retrieval, and LLM orchestration — from first principles.
