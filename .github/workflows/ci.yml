@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      # The smoke tests exercise the indexing pipeline (tree-sitter AST
+      # chunking), which has no heavy ML dependencies — so CI installs only
+      # what those tests import instead of the full requirements.txt
+      # (faiss + torch would add minutes for no extra coverage here).
+      - name: Install test dependencies
+        run: |
+          pip install pytest python-dotenv \
+            "tree-sitter>=0.23" "tree-sitter-python>=0.23" \
+            "tree-sitter-javascript>=0.23" "tree-sitter-typescript>=0.23"
+
+      - name: Run smoke tests
+        run: python -m pytest tests/test_smoke.py -v
+        env:
+          PYTHONPATH: ${{ github.workspace }}
