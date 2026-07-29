@@ -1,5 +1,7 @@
 # Codesmarter
 
+[![CI](https://github.com/Chuyuyan/Codesmarter/actions/workflows/ci.yml/badge.svg)](https://github.com/Chuyuyan/Codesmarter/actions/workflows/ci.yml)
+
 A Cursor-like AI coding assistant, built from scratch — it indexes a codebase,
 retrieves the most relevant code for a question, and uses an LLM to answer,
 refactor, and generate code, through both a **web UI** and a **VS Code extension**.
@@ -137,12 +139,16 @@ extension, see [`vscode-extension/SETUP.md`](vscode-extension/SETUP.md).
 
 ## Testing
 
-`tests/` holds the unit and integration scripts written while building the
-retrieval, chunking, and API layers. Run one with:
+CI runs [`tests/test_smoke.py`](tests/test_smoke.py) on every push — it asserts
+the tree-sitter grammars load and that Python / TypeScript sources chunk into
+real semantic units (classes, methods, functions):
 
 ```bash
-python -m pytest tests/test_semantic_chunking.py
+python -m pytest tests/test_smoke.py -v
 ```
+
+The rest of `tests/` holds the exploratory scripts written while building the
+retrieval, chunking, and API layers.
 
 ## Trade-offs & future work
 
@@ -150,7 +156,8 @@ python -m pytest tests/test_semantic_chunking.py
   reciprocal-rank-fusion ranker would improve precision on large repos.
 - **`IndexFlatIP` is exact** — great up to ~10⁵ chunks; a larger corpus would want
   an approximate FAISS index (IVF/HNSW).
-- **No CI yet** — adding GitHub Actions to run the test suite is the next step.
+- **CI covers the parser layer only** — extending it to retrieval with a small
+  FAISS fixture (without pulling full torch into CI) is the next step.
 
 ## Notes
 
