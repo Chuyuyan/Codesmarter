@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/Chuyuyan/Codesmarter/actions/workflows/ci.yml/badge.svg)](https://github.com/Chuyuyan/Codesmarter/actions/workflows/ci.yml)
 
+<p align="center">
+  <img src="docs/architecture.svg" alt="Indexing pipeline, hybrid retrieval, and the two front ends that share one backend." width="880">
+</p>
+
 A Cursor-like AI coding assistant, built from scratch — it indexes a codebase,
 retrieves the most relevant code for a question, and uses an LLM to answer,
 refactor, and generate code, through both a **web UI** and a **VS Code extension**.
@@ -29,19 +33,17 @@ boundaries** so retrieved snippets are whole functions and classes, not arbitrar
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Repository] --> B[Tree-sitter<br/>AST chunking]
-    B --> C[Embeddings<br/>+ FAISS index]
-    Q[Question] --> D[Semantic search<br/>FAISS]
-    Q --> E[Keyword search<br/>ripgrep]
-    C --> D
-    A --> E
-    D --> F[Fuse & rank]
-    E --> F
-    F --> G[LLM<br/>answer · refactor · generate]
-    G --> H[Web UI / VS Code]
-```
+Indexing walks the repository once and splits it with **tree-sitter**, so a chunk
+is a whole function rather than an arbitrary window of lines. Each chunk is
+embedded with MiniLM and stored in a FAISS `IndexFlatIP`; because the vectors are
+L2-normalised, inner product *is* cosine similarity. A file watcher re-indexes
+only what changed, so editing code does not mean rebuilding the index.
+
+A question is answered from two searches at once: FAISS finds passages that mean
+the same thing in different words, and **ripgrep** finds the identifier you typed
+exactly. The results are fused and re-ranked before anything reaches the model,
+and the same HTTP API serves both the web UI and the VS Code extension. The
+diagram at the top of this file is the whole path end to end.
 
 ## Design decisions
 

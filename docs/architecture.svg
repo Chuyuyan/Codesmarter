@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <style>
+    .bg    { fill: #0d1117; }
+    .card  { fill: #161b22; stroke: #30363d; stroke-width: 1.5; rx: 10; }
+    .idx   { fill: #191f2b; stroke: #a371f7; stroke-width: 1.5; rx: 10; }
+    .ret   { fill: #16212b; stroke: #388bfd; stroke-width: 1.5; rx: 10; }
+    .out   { fill: #17212b; stroke: #3fb950; stroke-width: 1.5; rx: 10; }
+    .t     { fill: #e6edf3; font-size: 13.5px; font-weight: 600; }
+    .s     { fill: #8b949e; font-size: 11px; }
+    .lbl   { fill: #6e7681; font-size: 10.5px; letter-spacing: 0.08em; }
+    .line  { stroke: #484f58; stroke-width: 1.4; fill: none; }
+    .pline { stroke: #a371f7; stroke-width: 1.5; fill: none; }
+    .bline { stroke: #388bfd; stroke-width: 1.5; fill: none; }
+    .note  { fill: #6e7681; font-size: 10.5px; font-style: italic; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 z" fill="#484f58"/>
+    </marker>
+    <marker id="ap" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 z" fill="#a371f7"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 z" fill="#388bfd"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="900" height="520"/>
+
+  <!-- Indexing -->
+  <text class="lbl" x="40" y="38">INDEXING · ONCE PER REPOSITORY, THEN INCREMENTAL</text>
+
+  <rect class="card" x="40" y="52" width="150" height="62"/>
+  <text class="t" x="56" y="78">Repository</text>
+  <text class="s" x="56" y="96">Any local codebase</text>
+
+  <rect class="idx" x="230" y="52" width="180" height="62"/>
+  <text class="t" x="246" y="78">Tree-sitter</text>
+  <text class="s" x="246" y="96">AST chunks, not line windows</text>
+
+  <rect class="idx" x="450" y="52" width="180" height="62"/>
+  <text class="t" x="466" y="78">MiniLM embeddings</text>
+  <text class="s" x="466" y="96">L2-normalised</text>
+
+  <rect class="idx" x="670" y="52" width="190" height="62"/>
+  <text class="t" x="686" y="78">FAISS IndexFlatIP</text>
+  <text class="s" x="686" y="96">Inner product = cosine</text>
+
+  <path class="pline" marker-end="url(#ap)" d="M190 83 L226 83"/>
+  <path class="pline" marker-end="url(#ap)" d="M410 83 L446 83"/>
+  <path class="pline" marker-end="url(#ap)" d="M630 83 L666 83"/>
+
+  <text class="note" x="230" y="132">A function stays whole, so a retrieved chunk is something the model can actually reason about.</text>
+
+  <!-- Query -->
+  <text class="lbl" x="40" y="188">A QUESTION ARRIVES</text>
+
+  <rect class="card" x="40" y="202" width="150" height="56"/>
+  <text class="t" x="56" y="226">Question</text>
+  <text class="s" x="56" y="244">"where is auth handled?"</text>
+
+  <rect class="ret" x="250" y="180" width="200" height="56"/>
+  <text class="t" x="266" y="204">Semantic search</text>
+  <text class="s" x="266" y="222">FAISS · finds paraphrases</text>
+
+  <rect class="ret" x="250" y="252" width="200" height="56"/>
+  <text class="t" x="266" y="276">Keyword search</text>
+  <text class="s" x="266" y="294">ripgrep · finds exact names</text>
+
+  <path class="bline" marker-end="url(#ab)" d="M190 224 Q220 224 220 208 L246 208"/>
+  <path class="bline" marker-end="url(#ab)" d="M190 234 Q220 234 220 280 L246 280"/>
+  <path class="line" stroke-dasharray="4 4" d="M765 114 L765 150 Q765 166 700 166 L470 200"/>
+
+  <rect class="ret" x="490" y="216" width="160" height="56"/>
+  <text class="t" x="506" y="240">Fuse &amp; rank</text>
+  <text class="s" x="506" y="258">Neither source outvotes</text>
+
+  <path class="bline" marker-end="url(#ab)" d="M450 208 Q470 208 470 236 L486 240"/>
+  <path class="bline" marker-end="url(#ab)" d="M450 280 Q470 280 470 250 L486 246"/>
+
+  <rect class="out" x="690" y="216" width="170" height="56"/>
+  <text class="t" x="706" y="240">LLM</text>
+  <text class="s" x="706" y="258">Answer · refactor · generate</text>
+
+  <path class="bline" marker-end="url(#ab)" d="M650 244 L686 244"/>
+
+  <text class="note" x="250" y="330">Vectors alone miss a variable you can name exactly; grep alone misses the concept you cannot.</text>
+
+  <!-- Clients -->
+  <text class="lbl" x="40" y="396">TWO FRONT ENDS, ONE BACKEND</text>
+
+  <rect class="card" x="40" y="410" width="250" height="64"/>
+  <text class="t" x="56" y="436">Web UI</text>
+  <text class="s" x="56" y="455">Flask-served, 127.0.0.1:5050</text>
+
+  <rect class="card" x="320" y="410" width="250" height="64"/>
+  <text class="t" x="336" y="436">VS Code extension</text>
+  <text class="s" x="336" y="455">Same HTTP API, no duplicate logic</text>
+
+  <rect class="out" x="600" y="410" width="260" height="64"/>
+  <text class="t" x="616" y="436">Incremental re-index</text>
+  <text class="s" x="616" y="455">File watcher — edits do not force a rebuild</text>
+
+  <path class="line" marker-end="url(#a)" d="M775 272 L775 356 Q775 368 763 368 L277 368 Q265 368 265 380 L265 406"/>
+  <path class="line" marker-end="url(#a)" d="M775 272 L775 356 Q775 368 763 368 L457 368 Q445 368 445 380 L445 406"/>
+</svg>
