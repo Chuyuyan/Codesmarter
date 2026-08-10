@@ -141,16 +141,21 @@ extension, see [`vscode-extension/SETUP.md`](vscode-extension/SETUP.md).
 
 ## Testing
 
-CI runs [`tests/test_smoke.py`](tests/test_smoke.py) on every push — it asserts
-the tree-sitter grammars load and that Python / TypeScript sources chunk into
-real semantic units (classes, methods, functions):
+CI runs two suites on every push. [`tests/test_smoke.py`](tests/test_smoke.py)
+asserts the tree-sitter grammars load and that Python / TypeScript sources chunk
+into real semantic units (classes, methods, functions).
+[`tests/test_repo_access.py`](tests/test_repo_access.py) covers the access
+guards: that a path outside your own repositories is refused, that `../` cannot
+climb out of a repository you do own, and that two users' repositories sharing a
+directory name stay distinct.
 
 ```bash
-python -m pytest tests/test_smoke.py -v
+python -m pytest tests/test_smoke.py tests/test_repo_access.py -v
 ```
 
-The rest of `tests/` holds the exploratory scripts written while building the
-retrieval, chunking, and API layers.
+Both run without the ML dependencies, so CI stays fast. The rest of `tests/`
+holds the exploratory scripts written while building the retrieval, chunking,
+and API layers.
 
 ## Trade-offs & future work
 

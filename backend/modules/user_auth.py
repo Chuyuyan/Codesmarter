@@ -15,10 +15,17 @@ from werkzeug.security import generate_password_hash, check_password_hash
 # Import database
 from backend.modules.database import db
 
-# JWT secret key (should be in config/env in production)
-# Use environment variable if set, otherwise generate a fixed key for development
-# IMPORTANT: In production, set JWT_SECRET_KEY in environment variables!
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-in-production-12345")
+# JWT signing key. There is deliberately no hardcoded fallback: a default baked
+# into the source would let anyone who reads this repository mint valid tokens.
+# When JWT_SECRET_KEY is unset we generate a random key for this process, so the
+# server still boots for local development — but tokens stop working on restart,
+# which is the intended nudge to set the variable in .env.
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+if not JWT_SECRET_KEY:
+    JWT_SECRET_KEY = secrets.token_urlsafe(48)
+    print("[user_auth] JWT_SECRET_KEY is not set; generated a random key for "
+          "this process. Sessions will not survive a restart. Set "
+          "JWT_SECRET_KEY in .env to keep users logged in.")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24 * 7  # 7 days
 
@@ -336,23 +343,22 @@ class UserAuth:
         Returns:
             Dictionary with user_id and username, or None if invalid
         """
+        # Nothing here logs the token or the signing key: both are credentials,
+        # and server logs are a normal place for them to leak from.
         try:
-            print(f"[verify_token] Attempting to verify token (first 20 chars): {token[:20] if token else 'EMPTY'}...")
-            print(f"[verify_token] Using JWT_SECRET_KEY (first 10 chars): {JWT_SECRET_KEY[:10]}...")
             payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
-            print(f"[verify_token] ✅ Token verified successfully! User ID: {payload.get('user_id')}, Username: {payload.get('username')}")
             return {
                 "user_id": payload.get("user_id"),
                 "username": payload.get("username")
             }
-        except jwt.ExpiredSignatureError as e:
-            print(f"[verify_token] ❌ Token expired: {e}")
+        except jwt.ExpiredSignatureError:
+            print("[verify_token] Token expired")
             return None
         except jwt.InvalidTokenError as e:
-            print(f"[verify_token] ❌ Invalid token: {e}")
+            print(f"[verify_token] Invalid token: {e}")
             return None
         except Exception as e:
-            print(f"[verify_token] ❌ Unexpected error: {e}")
+            print(f"[verify_token] Unexpected error: {e}")
             import traceback
             print(f"[verify_token] Traceback:\n{traceback.format_exc()}")
             return None
@@ -458,7 +464,7 @@ class UserAuth:
             "iat": datetime.utcnow()
         }
         token = jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
-        print(f"[_generate_token] Generated token for user {username} (ID: {user_id}) using secret key (first 10 chars): {JWT_SECRET_KEY[:10]}...")
+        print(f"[_generate_token] Issued token for {username} (ID: {user_id})")
         return token
     
     def request_password_reset(self, email: str, base_url: str = None) -> Dict:
@@ -673,41 +679,32 @@ def require_auth(f):
     """
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        print(f"[require_auth] Checking authentication for {f.__name__}")
-        
-        # Get token from Authorization header
+        # Deliberately terse logging: the header and the token are credentials.
         auth_header = request.headers.get('Authorization')
-        print(f"[require_auth] Authorization header: {auth_header[:50] if auth_header else 'NOT FOUND'}...")
-        
         if not auth_header:
-            print("[require_auth] ❌ No Authorization header")
+            print(f"[require_auth] {f.__name__}: no Authorization header")
             return jsonify({"ok": False, "error": "Authorization header missing"}), 401
-        
+
         # Extract token (format: "Bearer <token>")
         try:
             token = auth_header.split(' ')[1] if ' ' in auth_header else auth_header
-            print(f"[require_auth] Token extracted (first 20 chars): {token[:20] if token else 'EMPTY'}...")
         except IndexError:
-            print("[require_auth] ❌ Invalid authorization format")
             return jsonify({"ok": False, "error": "Invalid authorization format"}), 401
-        
+
         # Verify token using UserAuth instance from app context
         if not hasattr(g, 'user_auth'):
-            print("[require_auth] ❌ user_auth not in g context")
+            print("[require_auth] user_auth not in g context")
             return jsonify({"ok": False, "error": "Authentication not configured"}), 500
-        
+
         user_info = g.user_auth.verify_token(token)
-        print(f"[require_auth] Token verification result: {user_info}")
-        
         if not user_info:
-            print("[require_auth] ❌ Token invalid or expired")
+            print(f"[require_auth] {f.__name__}: token invalid or expired")
             return jsonify({"ok": False, "error": "Invalid or expired token"}), 401
-        
+
         # Attach user info to request
         request.current_user_id = user_info["user_id"]
         request.current_username = user_info["username"]
-        print(f"[require_auth] ✅ Authenticated user: {user_info['username']} (ID: {user_info['user_id']})")
-        
+
         return f(*args, **kwargs)
     
     return decorated_function

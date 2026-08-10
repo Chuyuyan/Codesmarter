@@ -47,7 +47,9 @@ from backend.modules.repo_generator import generate_repository
 from backend.config import DATA_DIR, TOP_K_EMB, TOP_K_FINAL
 from backend.modules.database import init_database, db
 from backend.modules.user_auth import UserAuth, require_auth
-from backend.modules.user_repo_helper import verify_user_owns_repo
+from backend.modules.user_repo_helper import (
+    verify_user_owns_repo, resolve_user_repo, resolve_user_file
+)
 from flask import g
 from flask_cors import CORS
 
@@ -77,12 +79,44 @@ user_auth = UserAuth(db)
 def before_request():
     """Set up request context."""
     g.user_auth = user_auth
-    # Debug: Log ALL requests to see what's happening
-    print(f"\n[DEBUG] BEFORE_REQUEST: {request.method} {request.path}")
-    if request.path == '/dashboard':
-        print(f"[DEBUG] *** /dashboard REQUEST DETECTED! ***")
-        print(f"[DEBUG] Request method: {request.method}")
-        print(f"[DEBUG] Request URL: {request.url}")
+
+
+# ── Repository access guards ────────────────────────────────────────────────
+# Every endpoint that takes a `repo_dir` or `file_path` is handed an arbitrary
+# path by the caller. Without a check, an authenticated user could point the
+# server at any directory it can read and have the contents fed to an LLM. These
+# two helpers are the single place that decides whether a path is in bounds;
+# both return a ready-to-return Flask error response, or None when access is
+# allowed. They assume @require_auth ran first and set request.current_user_id.
+
+def guard_repo_dir(repo_dir):
+    """Reject a repo_dir the authenticated user has not registered."""
+    if resolve_user_repo(user_auth, request.current_user_id, repo_dir) is None:
+        return jsonify({
+            "ok": False,
+            "error": "Repository not found or access denied"
+        }), 403
+    return None
+
+
+def guard_repo_dirs(repo_dirs):
+    """Multi-repo variant: every path in the list must belong to the user."""
+    for repo_dir in repo_dirs:
+        denied = guard_repo_dir(repo_dir)
+        if denied:
+            return denied
+    return None
+
+
+def guard_file_path(file_path):
+    """Reject a file_path that does not sit inside one of the user's repos."""
+    if resolve_user_file(user_auth, request.current_user_id, file_path) is None:
+        return jsonify({
+            "ok": False,
+            "error": "File not found or access denied"
+        }), 403
+    return None
+
 
 # Serve frontend
 @app.route('/')
@@ -219,6 +253,7 @@ def list_repos():
 
 
 @app.post("/decompose")
+@require_auth
 def decompose():
     """
     Decompose a complex question into smaller sub-questions.
@@ -427,6 +462,7 @@ def agent():
 
 
 @app.post("/search_iterative")
+@require_auth
 def search_iterative():
     """
     Perform iterative search across a codebase using decomposed sub-questions.
@@ -452,6 +488,12 @@ def search_iterative():
         sub_questions = data.get("sub_questions", [])
         max_steps = data.get("max_steps")
         results_per_step = int(data.get("results_per_step", TOP_K_FINAL))
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
         
         if not repo_dir:
             return jsonify({"ok": False, "error": "repo_dir is required"}), 400
@@ -912,7 +954,17 @@ def search():
         repo_dirs = data.get("repo_dirs", [])
         query = data.get("query")
         k = int(data.get("k", TOP_K_FINAL))
-        
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dirs and isinstance(repo_dirs, list):
+            denied = guard_repo_dirs(repo_dirs)
+            if denied:
+                return denied
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+
         if not query:
             return jsonify({"ok": False, "error": "query is required"}), 400
         
@@ -1262,6 +1314,7 @@ Or continue this conversation and I'll help you build it step by step!""",
 
 
 @app.post("/refactor")
+@require_auth
 def refactor():
     """
     Dedicated refactoring endpoint with before/after examples.
@@ -1287,6 +1340,16 @@ def refactor():
         code_snippets = data.get("code_snippets")  # Direct snippets
         focus = data.get("focus", "")  # Optional focus area
         top_k = int(data.get("top_k", 5))
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+        if file_path:
+            denied = guard_file_path(file_path)
+            if denied:
+                return denied
         
         # Validate input
         if code_snippets:
@@ -1476,6 +1539,7 @@ def refactor():
 
 
 @app.post("/completion")
+@require_auth
 def completion():
     """
     Inline code completion endpoint (like Cursor's Tab feature).
@@ -1505,6 +1569,12 @@ def completion():
         num_completions = int(data.get("num_completions", 1))
         max_tokens = int(data.get("max_tokens", 200))
         model = data.get("model")
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
         
         # Validate input
         if not file_path:
@@ -1570,6 +1640,7 @@ def completion():
 
 
 @app.post("/generate")
+@require_auth
 @handle_errors()
 def generate():
     """
@@ -1603,6 +1674,12 @@ def generate():
         code_to_test = data.get("code_to_test")
         model = data.get("model")
         max_tokens = int(data.get("max_tokens", 2000))
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
         
         # Validate input
         if not request_text:
@@ -1665,6 +1742,7 @@ def generate():
 
 
 @app.post("/compose")
+@require_auth
 def compose():
     """
     Multi-file editing endpoint (Composer Mode).
@@ -1695,6 +1773,12 @@ def compose():
         apply_changes = data.get("apply", False)  # Default to false
         model = data.get("model")
         max_tokens = int(data.get("max_tokens", 4000))
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
         
         # Validate input
         if not request_text:
@@ -1745,6 +1829,7 @@ def compose():
 
 
 @app.post("/generate_docs")
+@require_auth
 def generate_docs():
     """
     Documentation generation endpoint.
@@ -1780,6 +1865,16 @@ def generate_docs():
         # Use larger default for README generation (needs more context)
         default_max_tokens = 4000 if doc_type == "readme" else 3000
         max_tokens = int(data.get("max_tokens", default_max_tokens))
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+        if file_path:
+            denied = guard_file_path(file_path)
+            if denied:
+                return denied
         
         # Validate input
         if not doc_type:
@@ -1862,6 +1957,7 @@ def generate_docs():
 
 
 @app.post("/edit")
+@require_auth
 def edit():
     """
     Direct code editing endpoint for editor-based AI editing.
@@ -1893,6 +1989,16 @@ def edit():
         model = data.get("model")
         temperature = float(data.get("temperature", 0.3))
         stream = data.get("stream", False)
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+        if file_path:
+            denied = guard_file_path(file_path)
+            if denied:
+                return denied
         
         # Validate input
         if not selected_code:
@@ -2019,6 +2125,7 @@ def edit():
 
 
 @app.post("/review")
+@require_auth
 def review_endpoint():
     """
     Code review endpoint.
@@ -2048,6 +2155,16 @@ def review_endpoint():
         code_context = data.get("code_context")
         model = data.get("model")
         stream = data.get("stream", False)
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+        if file_path:
+            denied = guard_file_path(file_path)
+            if denied:
+                return denied
         
         # Validate input
         if not code:
@@ -2153,6 +2270,7 @@ def review_endpoint():
 
 
 @app.post("/generate_tests")
+@require_auth
 @handle_errors()
 def generate_tests_endpoint():
     """
@@ -2183,6 +2301,16 @@ def generate_tests_endpoint():
         model = data.get("model")
         max_tokens = int(data.get("max_tokens", 3000))
         stream = data.get("stream", False)
+
+        # Refuse paths outside the caller's own repositories.
+        if repo_dir:
+            denied = guard_repo_dir(repo_dir)
+            if denied:
+                return denied
+        if file_path:
+            denied = guard_file_path(file_path)
+            if denied:
+                return denied
         
         # Validate input
         if not file_path and not code_snippet:
@@ -2281,6 +2409,7 @@ def generate_tests_endpoint():
 
 
 @app.post("/answer")
+@require_auth
 def answer():
     """Legacy endpoint - kept for backward compatibility"""
     try:
@@ -2301,6 +2430,7 @@ def answer():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 @app.get("/cache/stats")
+@require_auth
 def cache_stats():
     """Get cache statistics for all caches."""
     try:
@@ -2327,6 +2457,7 @@ def cache_stats():
 
 
 @app.post("/cache/clear")
+@require_auth
 def cache_clear():
     """
     Clear all caches or specific cache type.
@@ -2387,6 +2518,7 @@ def cache_clear():
 
 
 @app.post("/cache/cleanup")
+@require_auth
 def cache_cleanup():
     """Remove expired cache entries from all caches."""
     try:
@@ -2409,6 +2541,7 @@ def cache_cleanup():
 
 
 @app.get("/privacy/status")
+@require_auth
 def privacy_status():
     """Get privacy mode status and statistics."""
     try:
@@ -2424,6 +2557,7 @@ def privacy_status():
 
 
 @app.post("/privacy/enable")
+@require_auth
 def privacy_enable():
     """Enable privacy mode (runtime)."""
     try:
@@ -2441,6 +2575,7 @@ def privacy_enable():
 
 
 @app.post("/privacy/disable")
+@require_auth
 def privacy_disable():
     """Disable privacy mode (runtime)."""
     try:
@@ -2458,6 +2593,7 @@ def privacy_disable():
 
 
 @app.post("/privacy/clear")
+@require_auth
 def privacy_clear():
     """
     Clear all stored data (indexes, caches) when privacy mode is enabled.
@@ -2969,6 +3105,7 @@ def reset_password():
 # ============================================================================
 
 @app.post("/generate_repo")
+@require_auth
 @handle_errors()
 def generate_repo():
     """
