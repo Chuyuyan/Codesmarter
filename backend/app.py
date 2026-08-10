@@ -44,7 +44,10 @@ from backend.modules.error_handler import (
 )
 from backend.modules.privacy import get_privacy_mode, is_privacy_mode_enabled
 from backend.modules.repo_generator import generate_repository
-from backend.config import DATA_DIR, TOP_K_EMB, TOP_K_FINAL, ALLOWED_REPO_ROOTS
+from backend.config import (
+    DATA_DIR, TOP_K_EMB, TOP_K_FINAL, ALLOWED_REPO_ROOTS,
+    REGISTRATION_ENABLED, CORS_ORIGINS
+)
 from backend.modules.database import init_database, db
 from backend.modules.user_auth import UserAuth, require_auth, require_admin
 from backend.modules.user_repo_helper import (
@@ -63,7 +66,7 @@ app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path='/static')
 # Initialize CORS - allow all origins for development
 CORS(app, resources={
     r"/*": {
-        "origins": "*",
+        "origins": CORS_ORIGINS,  # "*" by default; deployments pin their origin
         "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         "allow_headers": ["Content-Type", "Authorization"]
     }
@@ -2990,7 +2993,7 @@ def generate_project():
 @handle_errors()
 def register():
     """
-    Register a new user.
+    Register a new user. Refused with 403 when REGISTRATION_ENABLED=false.
     
     Accepts:
     - username: Unique username (required, min 3 chars)
@@ -3000,6 +3003,8 @@ def register():
     Returns:
     - User data and success message
     """
+    if not REGISTRATION_ENABLED:
+        return jsonify({"ok": False, "error": "Registration is disabled on this server"}), 403
     try:
         data = request.json or {}
         username = data.get("username")

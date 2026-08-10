@@ -18,6 +18,9 @@ primary_region = 'yyz'
   # Git-URL and ZIP-upload intake paths are the only doors in.
   ALLOWED_REPO_ROOTS = '/data'
   SENTENCE_TRANSFORMERS_HOME = '/app/.model-cache'
+  # The web UI is served same-origin and the extension talks plain HTTP from
+  # Node, so nothing legitimate needs cross-origin access here.
+  CORS_ORIGINS = 'https://codesmarter.fly.dev'
 
 [http_service]
   internal_port = 8080

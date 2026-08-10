@@ -20,6 +20,17 @@ except ImportError:
     get_llm_cache = None  # Placeholder to avoid errors
 
 # Initialize client based on provider
+def _require_key(api_key, env_var):
+    """A missing key should say so, not surface as a cryptic SDK error."""
+    if not api_key:
+        raise RuntimeError(
+            f"LLM provider not configured: set {env_var} in the environment "
+            f"(current LLM_PROVIDER={LLM_PROVIDER!r}). Search and indexing "
+            "work without it; chat and generation need it."
+        )
+    return api_key
+
+
 def get_client():
     """Get the appropriate LLM client based on provider configuration"""
     # Note: OpenAI client timeout is handled internally
@@ -28,7 +39,7 @@ def get_client():
     
     if LLM_PROVIDER == "deepseek":
         # Support both new (DEEPSEEK_API_KEY) and old (OPENAI_API_KEY) formats
-        api_key = DEEPSEEK_API_KEY or OPENAI_API_KEY
+        api_key = _require_key(DEEPSEEK_API_KEY or OPENAI_API_KEY, "DEEPSEEK_API_KEY")
         # Base URL logic: prefer DEEPSEEK_BASE_URL, but if using old format (OPENAI_API_KEY), use OPENAI_BASE_URL
         if DEEPSEEK_API_KEY:
             base_url = DEEPSEEK_BASE_URL
@@ -37,9 +48,9 @@ def get_client():
             base_url = OPENAI_BASE_URL if OPENAI_BASE_URL else DEEPSEEK_BASE_URL
         return OpenAI(api_key=api_key, base_url=base_url)
     elif LLM_PROVIDER == "openai":
-        return OpenAI(api_key=OPENAI_API_KEY, base_url=OPENAI_BASE_URL)
+        return OpenAI(api_key=_require_key(OPENAI_API_KEY, "OPENAI_API_KEY"), base_url=OPENAI_BASE_URL)
     elif LLM_PROVIDER == "qwen":
-        api_key = QWEN_API_KEY or OPENAI_API_KEY
+        api_key = _require_key(QWEN_API_KEY or OPENAI_API_KEY, "QWEN_API_KEY")
         base_url = QWEN_BASE_URL or OPENAI_BASE_URL
         if base_url:
             return OpenAI(api_key=api_key, base_url=base_url)
@@ -48,7 +59,7 @@ def get_client():
     elif LLM_PROVIDER == "anthropic":
         try:
             from anthropic import Anthropic
-            return Anthropic(api_key=ANTHROPIC_API_KEY)
+            return Anthropic(api_key=_require_key(ANTHROPIC_API_KEY, "ANTHROPIC_API_KEY"))
         except ImportError:
             raise ImportError("Anthropic SDK not installed. Run: pip install anthropic")
     else:

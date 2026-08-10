@@ -51,6 +51,17 @@ TOP_K_FINAL = 6
 # === Data paths ===
 DATA_DIR = os.getenv("DATA_DIR", "data")
 
+# === Server switches ===
+# Kill switch for open registration. The hosted demo leaves it on; flip to
+# false (fly secrets set REGISTRATION_ENABLED=false) to stop new signups
+# without taking the server down.
+REGISTRATION_ENABLED = os.getenv("REGISTRATION_ENABLED", "true").lower() in ("true", "1", "yes", "on")
+
+# Comma-separated list of allowed CORS origins, or "*" (the default) for any.
+# The web UI is served same-origin and the VS Code extension talks plain HTTP
+# from Node (no CORS involved), so a deployment can pin this to its own origin.
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
+
 # === Repository root allowlist ===
 # Endpoints that accept a filesystem path from the client (/index_repo,
 # /generate_project, /generate_repo) will register any directory the server
