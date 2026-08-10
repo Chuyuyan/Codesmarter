@@ -27,7 +27,7 @@ class EmailSender:
         
         # Email Configuration
         self.from_email = os.getenv('FROM_EMAIL', self.smtp_user)
-        self.from_name = os.getenv('FROM_NAME', 'SmartCursor')
+        self.from_name = os.getenv('FROM_NAME', 'Codesmarter')
         
         # SendGrid Configuration (if using SendGrid)
         self.sendgrid_api_key = os.getenv('SENDGRID_API_KEY', '')
@@ -182,7 +182,7 @@ class EmailSender:
         """
         reset_url = f"{self.base_url}/reset-password?token={reset_token}"
         
-        subject = "Reset Your Password - SmartCursor"
+        subject = "Reset Your Password - Codesmarter"
         
         # HTML email template
         html_body = f"""
@@ -210,7 +210,7 @@ class EmailSender:
                 </div>
                 <div class="content">
                     <p>Hello{' ' + username if username else ''},</p>
-                    <p>You requested to reset your password for your SmartCursor account. Click the button below to reset your password:</p>
+                    <p>You requested to reset your password for your Codesmarter account. Click the button below to reset your password:</p>
                     <p style="text-align: center;">
                         <a href="{reset_url}" class="button">Reset Password</a>
                     </p>
@@ -218,7 +218,7 @@ class EmailSender:
                     <div class="token">{reset_url}</div>
                     <p><strong>This link will expire in 1 hour.</strong></p>
                     <p>If you didn't request a password reset, please ignore this email. Your password will not be changed.</p>
-                    <p>Best regards,<br>The SmartCursor Team</p>
+                    <p>Best regards,<br>Codesmarter</p>
                 </div>
                 <div class="footer">
                     <p>This is an automated message, please do not reply.</p>
@@ -230,11 +230,11 @@ class EmailSender:
         
         # Plain text version
         text_body = f"""
-        Reset Your Password - SmartCursor
+        Reset Your Password - Codesmarter
         
         Hello{' ' + username if username else ''},
         
-        You requested to reset your password for your SmartCursor account.
+        You requested to reset your password for your Codesmarter account.
         
         Click this link to reset your password:
         {reset_url}
@@ -244,7 +244,7 @@ class EmailSender:
         If you didn't request a password reset, please ignore this email. Your password will not be changed.
         
         Best regards,
-        The SmartCursor Team
+        Codesmarter
         
         ---
         This is an automated message, please do not reply.

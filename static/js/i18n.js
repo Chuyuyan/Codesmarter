@@ -18,7 +18,7 @@ const i18n = {
             'chinese': '简体中文',
             
             // Home Page
-            'codeAnalysisAssistant': 'Code Analysis Assistant',
+            'codeAnalysisAssistant': 'Codesmarter',
             'analyzeYourCodebase': 'Analyze your codebase with AI - like Cursor',
             'indexRepository': 'Index Repository',
             'indexRepositoryDesc': 'Index your repository to enable code analysis. This creates a searchable index of your codebase.',
@@ -125,7 +125,7 @@ const i18n = {
             'chinese': '简体中文',
             
             // Home Page
-            'codeAnalysisAssistant': '代码分析助手',
+            'codeAnalysisAssistant': 'Codesmarter',
             'analyzeYourCodebase': '使用 AI 分析您的代码库 - 类似 Cursor',
             'indexRepository': '索引仓库',
             'indexRepositoryDesc': '索引您的仓库以启用代码分析。这将创建您代码库的可搜索索引。',
