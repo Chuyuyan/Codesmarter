@@ -1,13 +1,14 @@
-# Code Analysis Assistant - VS Code Extension
+# Codesmarter - VS Code Extension
 
-A VS Code extension that integrates with the Code Analysis Assistant backend, providing AI-powered code analysis directly in VS Code - similar to Cursor!
+The VS Code client for the [Codesmarter](../README.md) backend: index the
+workspace, then ask questions about it without leaving the editor.
 
 ## Features
 
-- 📚 **Index Repository** - Index your workspace for code analysis
-- 💬 **Chat Interface** - Ask questions about your codebase in a sidebar panel
-- 🔍 **Code Citations** - See exactly where answers come from
-- 🎯 **Analysis Types** - Explain, Refactor, Debug, Optimize
+- **Index Repository** - index your workspace for code analysis
+- **Chat Interface** - ask questions about your codebase in a sidebar panel
+- **Code Citations** - see the file and line range each answer came from
+- **Analysis Types** - explain, refactor, debug, optimize
 
 ## Prerequisites
 

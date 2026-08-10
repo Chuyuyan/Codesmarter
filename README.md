@@ -104,7 +104,7 @@ vscode-extension/   # TypeScript VS Code client
 static/ templates/  # web UI
 scripts/            # DB migration / inspection utilities
 tests/              # test scripts + fixtures
-docs/               # PROJECT_OVERVIEW.md, ARCHITECTURE.md
+docs/               # ARCHITECTURE.md — module map and request path
 ```
 
 ## Running it locally
