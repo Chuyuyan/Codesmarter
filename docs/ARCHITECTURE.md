@@ -103,6 +103,18 @@ which is only a directory basename — otherwise two users with a repository nam
 `project` would share an identity, and `../` would climb out of a repository the
 caller legitimately owns. `tests/test_repo_access.py` covers both cases.
 
+Those guards protect repositories a user already owns. What they cannot decide
+is which directories a user may *register* in the first place — `/index_repo`
+will index any directory the server can read, which is exactly right on a
+personal machine and exactly wrong on a shared one. `ALLOWED_REPO_ROOTS` draws
+that line: unset (the default) means unrestricted local use; when set, the
+indexing and generation endpoints only accept paths under the configured roots.
+`DATA_DIR` is always implicitly allowed, so the two server-managed intake paths
+— `/clone_and_index` and `/upload_and_index`, which both land under it — keep
+working under a restriction. A shared deployment therefore sets
+`ALLOWED_REPO_ROOTS` and users bring code by clone or upload; the local-path
+door closes on its own.
+
 ## Caching
 
 `cache.py` provides a TTL'd file cache and three typed wrappers over it:

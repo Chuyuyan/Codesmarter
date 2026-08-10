@@ -44,11 +44,12 @@ from backend.modules.error_handler import (
 )
 from backend.modules.privacy import get_privacy_mode, is_privacy_mode_enabled
 from backend.modules.repo_generator import generate_repository
-from backend.config import DATA_DIR, TOP_K_EMB, TOP_K_FINAL
+from backend.config import DATA_DIR, TOP_K_EMB, TOP_K_FINAL, ALLOWED_REPO_ROOTS
 from backend.modules.database import init_database, db
 from backend.modules.user_auth import UserAuth, require_auth
 from backend.modules.user_repo_helper import (
-    verify_user_owns_repo, resolve_user_repo, resolve_user_file
+    verify_user_owns_repo, resolve_user_repo, resolve_user_file,
+    resolve_under_roots
 )
 from flask import g
 from flask_cors import CORS
@@ -124,6 +125,26 @@ def guard_file_path(file_path):
         return jsonify({
             "ok": False,
             "error": "File not found or access denied"
+        }), 403
+    return None
+
+
+def guard_registrable_dir(path):
+    """
+    Reject a client-supplied directory outside ALLOWED_REPO_ROOTS.
+
+    This is the other half of the access story: guard_repo_dir protects
+    repositories users already own, while this bounds which directories they
+    may register in the first place. With ALLOWED_REPO_ROOTS unset (the
+    single-user local default) everything passes; when set, only paths under
+    the configured roots — plus DATA_DIR, where clones and uploads live — are
+    accepted.
+    """
+    roots = ALLOWED_REPO_ROOTS + [DATA_DIR] if ALLOWED_REPO_ROOTS else []
+    if resolve_under_roots(path, roots) is None:
+        return jsonify({
+            "ok": False,
+            "error": "Path is outside the allowed repository roots"
         }), 403
     return None
 
@@ -525,7 +546,13 @@ def index_repo():
         # Support both single repo and multi-repo
         repo_dir = request.json.get("repo_dir")
         repo_dirs = request.json.get("repo_dirs", [])
-        
+
+        # Registration is bounded by ALLOWED_REPO_ROOTS (no-op when unset).
+        for candidate in ([repo_dir] if repo_dir else []) + (repo_dirs if isinstance(repo_dirs, list) else []):
+            denied = guard_registrable_dir(candidate)
+            if denied:
+                return denied
+
         # Multi-repo mode
         if repo_dirs:
             if not isinstance(repo_dirs, list):
@@ -2739,6 +2766,11 @@ def generate_project():
         description = data.get("description")
         repo_path = data.get("repo_path")
         stack = data.get("stack")
+        if repo_path:
+            # Generation writes to this path — same bound as indexing.
+            denied = guard_registrable_dir(repo_path)
+            if denied:
+                return denied
         features = data.get("features")
         dry_run = data.get("dry_run", True)
         apply_changes = data.get("apply", False)
@@ -3235,6 +3267,11 @@ def generate_repo():
         description = data.get("description")
         repo_path = data.get("repo_path")
         project_type = data.get("project_type")
+        if repo_path:
+            # Generation writes to this path — same bound as indexing.
+            denied = guard_registrable_dir(repo_path)
+            if denied:
+                return denied
         language = data.get("language")
         dry_run = data.get("dry_run", True)  # Default to preview only
         apply_changes = data.get("apply", False)  # Default to false

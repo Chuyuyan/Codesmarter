@@ -14,7 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.modules.user_repo_helper import (  # noqa: E402
-    resolve_user_file, resolve_user_repo, verify_user_owns_repo
+    resolve_under_roots, resolve_user_file, resolve_user_repo,
+    verify_user_owns_repo
 )
 
 
@@ -99,3 +100,49 @@ def test_missing_path_is_rejected(workspace, empty):
     auth, _, _, _ = workspace
     assert resolve_user_repo(auth, 1, empty) is None
     assert resolve_user_file(auth, 1, empty) is None
+
+
+# ── ALLOWED_REPO_ROOTS (resolve_under_roots) ─────────────────────────────────
+# Bounds which directories may be *registered* in the first place — the
+# complement of the ownership checks above, which protect repositories after
+# registration.
+
+def test_no_roots_means_unrestricted(tmp_path):
+    """Unset allowlist is the single-user local default: everything passes."""
+    anywhere = tmp_path / "anywhere"
+    anywhere.mkdir()
+    assert resolve_under_roots(str(anywhere), []) == anywhere.resolve()
+
+
+def test_path_under_a_root_is_allowed(tmp_path):
+    root = tmp_path / "workspace"
+    inside = root / "projects" / "app"
+    inside.mkdir(parents=True)
+    assert resolve_under_roots(str(inside), [str(root)]) == inside.resolve()
+    assert resolve_under_roots(str(root), [str(root)]) == root.resolve()
+
+
+def test_path_outside_every_root_is_rejected(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    assert resolve_under_roots(str(outside), [str(root)]) is None
+
+
+def test_traversal_cannot_leave_a_root(tmp_path):
+    """`../` is resolved before the comparison, so it cannot escape."""
+    root = tmp_path / "workspace"
+    root.mkdir()
+    escape = root / ".." / "elsewhere"
+    (tmp_path / "elsewhere").mkdir()
+    assert resolve_under_roots(str(escape), [str(root)]) is None
+
+
+def test_sibling_with_root_as_prefix_is_rejected(tmp_path):
+    """/srv/repos-evil must not pass an allowlist containing /srv/repos."""
+    root = tmp_path / "repos"
+    root.mkdir()
+    sibling = tmp_path / "repos-evil"
+    sibling.mkdir()
+    assert resolve_under_roots(str(sibling), [str(root)]) is None

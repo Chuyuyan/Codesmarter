@@ -64,6 +64,34 @@ def resolve_user_file(user_auth: "UserAuth", user_id: int, file_path: str) -> Op
     return None
 
 
+def resolve_under_roots(path: str, roots: List[str]) -> Optional[Path]:
+    """
+    Resolve `path` and return it only if it sits under one of `roots`.
+
+    An empty `roots` list means no restriction: the path resolves freely.
+    This is the ALLOWED_REPO_ROOTS check — it scopes which directories a
+    client may hand to the indexing and generation endpoints. Resolving
+    before comparing is what defeats `../` here, exactly as in
+    resolve_user_file above.
+    """
+    if not path:
+        return None
+    try:
+        target = Path(path).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return None
+    if not roots:
+        return target
+    for root in roots:
+        try:
+            root_resolved = Path(root).expanduser().resolve()
+        except (OSError, RuntimeError):
+            continue
+        if target == root_resolved or root_resolved in target.parents:
+            return target
+    return None
+
+
 def get_user_repo_dirs(user_auth: "UserAuth", user_id: int) -> List[str]:
     """
     Get list of repository directories for a user.

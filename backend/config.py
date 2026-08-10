@@ -51,6 +51,20 @@ TOP_K_FINAL = 6
 # === Data paths ===
 DATA_DIR = os.getenv("DATA_DIR", "data")
 
+# === Repository root allowlist ===
+# Endpoints that accept a filesystem path from the client (/index_repo,
+# /generate_project, /generate_repo) will register any directory the server
+# can read. On a personal machine that is the point of the tool; on a shared
+# deployment it would let any authenticated user read the server's files.
+# Set ALLOWED_REPO_ROOTS to restrict those endpoints to paths under the given
+# directories (os.pathsep-separated, ':' on Unix). Unset = unrestricted, the
+# right default for single-user local use. DATA_DIR is always implicitly
+# allowed, so server-managed clones and uploads keep working either way.
+ALLOWED_REPO_ROOTS = [
+    r.strip() for r in os.getenv("ALLOWED_REPO_ROOTS", "").split(os.pathsep)
+    if r.strip()
+]
+
 # === Privacy Mode Configuration ===
 # When enabled, no code will be stored in indexes or caches
 # Set PRIVACY_MODE=true in .env to enable
