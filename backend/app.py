@@ -68,6 +68,10 @@ CORS(app, resources={
     }
 })
 
+# Cap request bodies (ZIP uploads included) — Flask answers oversized
+# requests with 413 before they reach a handler.
+app.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024  # 200 MB
+
 # Initialize database
 init_database(app)
 
@@ -609,7 +613,23 @@ def index_repo():
         
         # Reserve a per-repo metadata directory
         Path(f"{DATA_DIR}/repos/{rid}").mkdir(parents=True, exist_ok=True)
-        
+
+        # Register ownership. Every other indexing path (multi-repo, clone,
+        # generate) does this; without it the repository is indexed but belongs
+        # to nobody, and the access guards refuse every later search over it.
+        user_auth.add_user_repository(
+            user_id=user_id,
+            repo_id=rid,
+            repo_path=str(repo_path.resolve()),
+            repo_name=rid
+        )
+        user_auth.update_repository_index_status(
+            user_id=user_id,
+            repo_id=rid,
+            is_indexed=True,
+            chunks_count=len(chunks)
+        )
+
         # Start watching repository for changes (auto-sync)
         try:
             sync_manager = get_sync_manager()
@@ -617,7 +637,7 @@ def index_repo():
             print(f"[index_repo] Started auto-sync for repository")
         except Exception as e:
             print(f"[index_repo] Warning: Could not start auto-sync: {e}")
-        
+
         result = {"ok": True, "repo_id": rid, "chunks": len(chunks)}
         print(f"[index_repo] Success: {result}")
         return jsonify(result)
@@ -900,6 +920,111 @@ def clone_and_index():
         error_trace = traceback.format_exc()
         print(f"[clone_and_index] Error: {error_msg}")
         print(f"[clone_and_index] Traceback:\n{error_trace}")
+        return jsonify({"ok": False, "error": error_msg}), 500
+
+
+@app.post("/upload_and_index")
+@require_auth
+def upload_and_index():
+    """
+    Index a repository uploaded as a ZIP file.
+
+    The dashboard's upload tab has posted here all along; the endpoint itself
+    went missing somewhere between refactors. Uploads land under DATA_DIR the
+    same way clones do — a server-managed area that stays inside the allowed
+    roots when ALLOWED_REPO_ROOTS restricts local paths.
+
+    Accepts (multipart form):
+    - file: ZIP archive of the repository (required)
+    - repo_name: Optional display name
+
+    Returns:
+    - {ok, repo_id, repo_name, chunks}
+    """
+    try:
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return jsonify({"ok": False, "error": "file is required"}), 400
+
+        repo_name = (request.form.get("repo_name") or "").strip()
+        base = secure_filename(repo_name or Path(upload.filename).stem)[:50]
+        if not base:
+            base = f"repo_{uuid.uuid4().hex[:8]}"
+
+        # Each upload gets its own directory so identically named uploads
+        # cannot collide on disk.
+        target_dir = (Path(DATA_DIR) / "uploads" / uuid.uuid4().hex[:8] / base).resolve()
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            with zipfile.ZipFile(upload.stream) as zf:
+                # Zip-slip check: every member must extract inside target_dir.
+                # An archive entry like "../../etc/cron.d/x" would otherwise
+                # write outside it.
+                for member in zf.infolist():
+                    dest = (target_dir / member.filename).resolve()
+                    if dest != target_dir and target_dir not in dest.parents:
+                        return jsonify({
+                            "ok": False,
+                            "error": f"Archive entry escapes the extraction directory: {member.filename}"
+                        }), 400
+                zf.extractall(target_dir)
+        except zipfile.BadZipFile:
+            shutil.rmtree(target_dir, ignore_errors=True)
+            return jsonify({"ok": False, "error": "File is not a valid ZIP archive"}), 400
+
+        # If the archive wraps everything in a single top-level folder
+        # (zipped-a-folder, the common case), index from inside it.
+        repo_root = target_dir
+        entries = [e for e in target_dir.iterdir() if not e.name.startswith("__MACOSX")]
+        if len(entries) == 1 and entries[0].is_dir():
+            repo_root = entries[0]
+
+        repo_path = str(repo_root.resolve())
+        rid = base
+
+        privacy_mode = get_privacy_mode()
+        use_in_memory = privacy_mode.use_in_memory_storage()
+
+        print(f"[upload_and_index] Indexing upload at {repo_path}")
+        chunks = slice_repo(repo_path)
+        if not chunks:
+            shutil.rmtree(target_dir, ignore_errors=True)
+            return jsonify({
+                "ok": False,
+                "error": "No indexable source files found in the archive"
+            }), 400
+
+        store = FaissStore(rid, base_dir=f"{DATA_DIR}/index", in_memory=use_in_memory)
+        store.build(chunks)
+
+        user_id = request.current_user_id
+        user_auth.add_user_repository(
+            user_id=user_id,
+            repo_id=rid,
+            repo_path=repo_path,
+            repo_name=repo_name or rid
+        )
+        user_auth.update_repository_index_status(
+            user_id=user_id,
+            repo_id=rid,
+            is_indexed=True,
+            chunks_count=len(chunks)
+        )
+
+        try:
+            sync_manager = get_sync_manager()
+            sync_manager.watch_repo(repo_path, rid, base_dir=f"{DATA_DIR}/index")
+        except Exception as e:
+            print(f"[upload_and_index] Warning: Could not start auto-sync: {e}")
+
+        result = {"ok": True, "repo_id": rid, "repo_name": repo_name or rid, "chunks": len(chunks)}
+        print(f"[upload_and_index] Success: {result}")
+        return jsonify(result)
+    except Exception as e:
+        error_msg = str(e)
+        print(f"[upload_and_index] Error: {error_msg}")
+        print(f"[upload_and_index] Traceback:\n{traceback.format_exc()}")
         return jsonify({"ok": False, "error": error_msg}), 500
 
 
