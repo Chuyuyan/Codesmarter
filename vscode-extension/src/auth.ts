@@ -107,7 +107,7 @@ export async function signup(context: vscode.ExtensionContext) {
                         await context.secrets.store('userId', loginResponse.data.user.id.toString());
                         
                         vscode.window.showInformationMessage(
-                            `✅ Account created and logged in as ${loginResponse.data.user.username}`
+                            `Account created and logged in as ${loginResponse.data.user.username}`
                         );
                         
                         // Prompt for language selection after signup
@@ -181,7 +181,7 @@ export async function login(context: vscode.ExtensionContext) {
                     await context.secrets.store('userId', response.data.user.id.toString());
                     
                     vscode.window.showInformationMessage(
-                        `✅ Logged in as ${response.data.user.username}`
+                        `Logged in as ${response.data.user.username}`
                     );
                     
                     // Prompt for language selection after login (if not already set)
@@ -214,7 +214,7 @@ export async function logout(context: vscode.ExtensionContext) {
         await context.secrets.delete('username');
         await context.secrets.delete('userId');
         
-        vscode.window.showInformationMessage('✅ Logged out successfully');
+        vscode.window.showInformationMessage('Logged out successfully');
         
         // Refresh auth status
         vscode.commands.executeCommand('codeAssistant.refreshAuth');

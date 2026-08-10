@@ -324,9 +324,9 @@ function setupPasswordToggles() {
         const input = toggle.parentElement.querySelector('input');
         if (input) {
             if (input.type === 'password') {
-                eyeIcon.textContent = '🙈';
+                eyeIcon.textContent = 'Hide';
             } else {
-                eyeIcon.textContent = '👁';
+                eyeIcon.textContent = 'Show';
             }
         }
         
@@ -338,10 +338,10 @@ function setupPasswordToggles() {
             
             if (input.type === 'password') {
                 input.type = 'text';
-                icon.textContent = '👁';
+                icon.textContent = 'Show';
             } else {
                 input.type = 'password';
-                icon.textContent = '🙈';
+                icon.textContent = 'Hide';
             }
         });
     });

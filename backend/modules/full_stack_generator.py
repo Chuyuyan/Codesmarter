@@ -353,13 +353,13 @@ def stream_generate_full_stack_project(
                     "content": file_result["content"],
                     "description": file_description
                 })
-                yield f"Progress: ✓ Generated {file_path}\n"
+                yield f"Progress: Generated {file_path}\n"
             else:
                 failed_files.append({
                     "path": file_path,
                     "error": file_result.get("error", "Unknown error")
                 })
-                yield f"Progress: ✗ Failed to generate {file_path}: {file_result.get('error')}\n"
+                yield f"Progress: FAILED: Failed to generate {file_path}: {file_result.get('error')}\n"
         
         yield f"Progress: Generated {len(generated_files)}/{len(project_files)} files successfully\n"
         

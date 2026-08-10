@@ -25,26 +25,26 @@ Review Type: {review_type}
 
 Provide a comprehensive review report in the following format:
 
-## 🐛 Bugs Found
+## Bugs Found
 - [Bug description] (Severity: High/Medium/Low)
   - Location: [file:line]
   - Issue: [detailed explanation]
   - Fix: [suggested fix]
 
-## 🔒 Security Issues
+## Security Issues
 - [Security issue description] (Severity: Critical/High/Medium)
   - Location: [file:line]
   - Vulnerability: [detailed explanation]
   - Risk: [what could happen]
   - Fix: [suggested fix]
 
-## ⚡ Performance Issues
+## Performance Issues
 - [Performance issue description] (Severity: High/Medium/Low)
   - Location: [file:line]
   - Impact: [performance impact]
   - Fix: [suggested optimization]
 
-## 📋 Code Quality Issues
+## Code Quality Issues
 - [Quality issue description] (Severity: Medium/Low)
   - Location: [file:line]
   - Issue: [detailed explanation]
@@ -53,7 +53,7 @@ Provide a comprehensive review report in the following format:
 ## Positive Observations
 - [What's good about the code]
 
-## 📊 Summary
+## Summary
 - Total Issues: [count]
 - Critical/High: [count]
 - Medium: [count]
@@ -164,13 +164,13 @@ def parse_review_report(review_report: str, file_path: Optional[str] = None) -> 
     for line in lines:
         line = line.strip()
         
-        if line.startswith('## 🐛 Bugs Found'):
+        if line.startswith('## Bugs Found'):
             current_section = 'bugs'
-        elif line.startswith('## 🔒 Security Issues'):
+        elif line.startswith('## Security Issues'):
             current_section = 'security'
-        elif line.startswith('## ⚡ Performance Issues'):
+        elif line.startswith('## Performance Issues'):
             current_section = 'performance'
-        elif line.startswith('## 📋 Code Quality Issues'):
+        elif line.startswith('## Code Quality Issues'):
             current_section = 'quality'
         elif line.startswith('- ['):
             # Start of a new item

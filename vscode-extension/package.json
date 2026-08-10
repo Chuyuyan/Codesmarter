@@ -1,7 +1,7 @@
 {
   "name": "code-analysis-assistant",
-  "displayName": "Code Analysis Assistant",
-  "description": "AI-powered code analysis similar to Cursor - understand and analyze your codebase",
+  "displayName": "Codesmarter",
+  "description": "Ask questions about your codebase without leaving the editor \u2014 hybrid semantic + keyword retrieval over a Codesmarter backend",
   "version": "0.1.0",
   "engines": {
     "vscode": "^1.80.0"
@@ -155,10 +155,10 @@
         }
       ]
     },
-      "viewsWelcome": [
+    "viewsWelcome": [
       {
         "view": "codeAssistant",
-        "contents": "Welcome to Code Assistant!\n\n🚀 [Generate New Project](command:codeAssistant.generateProject)\n📁 [Index Repository](command:codeAssistant.indexRepo)\n💬 [Open Chat](command:codeAssistant.openChat)"
+        "contents": "Welcome to Code Assistant!\n\n\ud83d\ude80 [Generate New Project](command:codeAssistant.generateProject)\n\ud83d\udcc1 [Index Repository](command:codeAssistant.indexRepo)\n\ud83d\udcac [Open Chat](command:codeAssistant.openChat)"
       }
     ],
     "menus": {
@@ -261,4 +261,3 @@
     "axios": "^1.6.0"
   }
 }
-

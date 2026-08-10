@@ -68,7 +68,7 @@ function checkAuthStatus() {
             console.log('[app] /auth/me response data:', result.data);
             
             if (result.ok && result.data && result.data.ok) {
-                console.log('[app] ✅ Auth verified, user:', result.data.user);
+                console.log('[app] Auth verified, user:', result.data.user);
                 console.log('[app] Calling updateAuthUI...');
                 updateAuthUI(result.data.user);
                 console.log('[app] updateAuthUI completed');
@@ -79,7 +79,7 @@ function checkAuthStatus() {
                     window.location.href = '/dashboard';
                 }
             } else {
-                console.warn('[app] ❌ Token invalid, clearing');
+                console.warn('[app] Token invalid, clearing');
                 console.warn('[app] Response details:', {
                     ok: result.ok,
                     status: result.status,
@@ -102,7 +102,7 @@ function checkAuthStatus() {
                 }
             }
         }).catch((error) => {
-            console.error('[app] ❌ Error checking auth:', error);
+            console.error('[app] Error checking auth:', error);
             console.error('[app] Error stack:', error.stack);
             // Error checking auth - clear token and redirect
             TokenManager.removeToken();
@@ -169,7 +169,7 @@ function updateAuthUI(user) {
         authButtons.removeAttribute('style');
         // Set display to flex with all necessary styles
         authButtons.style.cssText = 'display: flex !important; gap: 12px; align-items: center;';
-        console.log('[app] ✅ Auth buttons display set. Computed style:', window.getComputedStyle(authButtons).display);
+        console.log('[app] Auth buttons display set. Computed style:', window.getComputedStyle(authButtons).display);
         console.log('[app] Auth buttons innerHTML:', authButtons.innerHTML);
         console.log('[app] Auth buttons children count:', authButtons.children.length);
         
@@ -179,7 +179,7 @@ function updateAuthUI(user) {
         console.log('[app] Account button:', accountBtn);
         console.log('[app] Logout button:', logoutBtn);
     } else {
-        console.error('[app] ❌ authButtons element not found!');
+        console.error('[app] authButtons element not found!');
         const navbarRight = document.querySelector('.navbar-right');
         console.error('[app] navbar-right element:', navbarRight);
         console.error('[app] navbar-right innerHTML:', navbarRight?.innerHTML);
@@ -302,7 +302,7 @@ async function handleCloneAndIndex() {
         
         if (data.ok) {
             showStatus('clone-status', 
-                `✅ Successfully cloned and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
+                `Successfully cloned and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
                 'success');
             // Clear inputs
             document.getElementById('git-url').value = '';
@@ -318,10 +318,10 @@ async function handleCloneAndIndex() {
             } else if (errorMsg.includes('Git is not installed')) {
                 errorMsg = 'Git is not installed on the server. Please contact the administrator.';
             }
-            showStatus('clone-status', `❌ Error: ${errorMsg}`, 'error');
+            showStatus('clone-status', `Error: ${errorMsg}`, 'error');
         }
     } catch (error) {
-        showStatus('clone-status', `❌ Network error: ${error.message}`, 'error');
+        showStatus('clone-status', `Network error: ${error.message}`, 'error');
     } finally {
         btn.disabled = false;
     }
@@ -378,16 +378,16 @@ document.getElementById('upload-btn').addEventListener('click', async () => {
         
         if (data.ok) {
             showStatus('upload-status', 
-                `✅ Successfully uploaded and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
+                `Successfully uploaded and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
                 'success');
             // Clear file input
             fileInput.value = '';
             document.getElementById('repo-name').value = '';
         } else {
-            showStatus('upload-status', `❌ Error: ${data.error}`, 'error');
+            showStatus('upload-status', `Error: ${data.error}`, 'error');
         }
     } catch (error) {
-        showStatus('upload-status', `❌ Network error: ${error.message}`, 'error');
+        showStatus('upload-status', `Network error: ${error.message}`, 'error');
     } finally {
         btn.disabled = false;
     }
@@ -419,13 +419,13 @@ document.getElementById('index-btn').addEventListener('click', async () => {
 
         if (data.ok) {
             showStatus('index-status', 
-                `✅ Successfully indexed! Found ${data.chunks} chunks. Repository ID: ${data.repo_id}`, 
+                `Successfully indexed! Found ${data.chunks} chunks. Repository ID: ${data.repo_id}`, 
                 'success');
         } else {
-            showStatus('index-status', `❌ Error: ${data.error}`, 'error');
+            showStatus('index-status', `Error: ${data.error}`, 'error');
         }
     } catch (error) {
-        showStatus('index-status', `❌ Network error: ${error.message}`, 'error');
+        showStatus('index-status', `Network error: ${error.message}`, 'error');
     } finally {
         btn.disabled = false;
     }
@@ -515,7 +515,7 @@ document.getElementById('chat-btn').addEventListener('click', async () => {
             if (data.citations && data.citations.length > 0) {
                 citationsEl.innerHTML = data.citations.map(citation => `
                     <div class="citation-item">
-                        <div class="file">📄 ${citation.file.split('\\').pop().split('/').pop()}</div>
+                        <div class="file">${citation.file.split('\\').pop().split('/').pop()}</div>
                         <div class="lines">Lines ${citation.start}-${citation.end}</div>
                     </div>
                 `).join('');
@@ -524,16 +524,16 @@ document.getElementById('chat-btn').addEventListener('click', async () => {
             }
 
             hideStatus('chat-status');
-            showStatus('chat-status', '✅ Answer generated successfully!', 'success');
+            showStatus('chat-status', 'Answer generated successfully!', 'success');
         } else {
             document.getElementById('answer').textContent = `Error: ${data.error}`;
             hideStatus('chat-status');
-            showStatus('chat-status', `❌ Error: ${data.error}`, 'error');
+            showStatus('chat-status', `Error: ${data.error}`, 'error');
         }
     } catch (error) {
         document.getElementById('answer').textContent = `Network error: ${error.message}`;
         hideStatus('chat-status');
-        showStatus('chat-status', `❌ Network error: ${error.message}`, 'error');
+        showStatus('chat-status', `Network error: ${error.message}`, 'error');
     } finally {
         btn.disabled = false;
     }

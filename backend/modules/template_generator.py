@@ -295,7 +295,7 @@ def generate_from_templates(
             # Find matching template file
             template_files = find_template_files(template_name)
             if not template_files:
-                yield f"Progress: ✗ No template files found for {template_name}\n"
+                yield f"Progress: FAILED: No template files found for {template_name}\n"
                 failed_files.append({
                     "path": target_path,
                     "error": f"Template {template_name} not found"
@@ -309,7 +309,7 @@ def generate_from_templates(
             # Load template
             template_code = load_template(template_name, template_file)
             if not template_code:
-                yield f"Progress: ✗ Could not load template {template_name}/{template_file}\n"
+                yield f"Progress: FAILED: Could not load template {template_name}/{template_file}\n"
                 failed_files.append({
                     "path": target_path,
                     "error": f"Template file not found"
@@ -332,13 +332,13 @@ def generate_from_templates(
                     "content": customize_result["code"],
                     "template": template_name
                 })
-                yield f"Progress: ✓ Generated {target_path}\n"
+                yield f"Progress: Generated {target_path}\n"
             else:
                 failed_files.append({
                     "path": target_path,
                     "error": customize_result.get("error", "Unknown error")
                 })
-                yield f"Progress: ✗ Failed to customize {target_path}\n"
+                yield f"Progress: FAILED: Failed to customize {target_path}\n"
         
         yield f"Progress: Generated {len(generated_files)}/{len(sub_questions)} files\n"
         

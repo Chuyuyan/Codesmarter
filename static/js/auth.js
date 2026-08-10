@@ -378,9 +378,9 @@ function setupPasswordToggles() {
         if (input) {
             // Set initial icon - closed eye when password is hidden
             if (input.type === 'password') {
-                eyeIcon.textContent = '🙈';
+                eyeIcon.textContent = 'Hide';
             } else {
-                eyeIcon.textContent = '👁';
+                eyeIcon.textContent = 'Show';
             }
         }
         
@@ -405,13 +405,13 @@ function setupPasswordToggles() {
                 // Show password - change to text input
                 input.type = 'text';
                 // Show open eye (password is now visible)
-                icon.textContent = '👁';
+                icon.textContent = 'Show';
                 newToggle.setAttribute('aria-label', 'Hide password');
             } else {
                 // Hide password - change to password input
                 input.type = 'password';
                 // Show closed eye (password is now hidden)
-                icon.textContent = '🙈';
+                icon.textContent = 'Hide';
                 newToggle.setAttribute('aria-label', 'Show password');
             }
         });

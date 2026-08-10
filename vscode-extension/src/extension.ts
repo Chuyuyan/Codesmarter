@@ -472,7 +472,7 @@ async function indexRepository(context: vscode.ExtensionContext) {
         if (response.data.ok) {
             statusBar.hide();
             vscode.window.showInformationMessage(
-                `✅ Repository indexed successfully! Found ${response.data.chunks} chunks.`,
+                `Repository indexed successfully! Found ${response.data.chunks} chunks.`,
                 'Open Chat'
             ).then(selection => {
                 if (selection === 'Open Chat') {
@@ -709,7 +709,7 @@ async function generateProject(context: vscode.ExtensionContext): Promise<void> 
                     progress.report({ increment: 50, message: 'Project generated successfully!' });
                     
                     const projectPath = response.data.project_path || targetPath;
-                    const message = `✅ Project generated successfully!\n\nLocation: ${projectPath}\n\nWould you like to open the project folder?`;
+                    const message = `Project generated successfully!\n\nLocation: ${projectPath}\n\nWould you like to open the project folder?`;
                     
                     const action = await vscode.window.showInformationMessage(
                         message,
@@ -729,13 +729,13 @@ async function generateProject(context: vscode.ExtensionContext): Promise<void> 
                 }
             } catch (error: any) {
                 const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
-                vscode.window.showErrorMessage(`❌ Failed to generate project: ${errorMsg}`);
+                vscode.window.showErrorMessage(`Failed to generate project: ${errorMsg}`);
                 throw error;
             }
         });
     } catch (error: any) {
         const errorMsg = error.message || 'Unknown error';
-        vscode.window.showErrorMessage(`❌ Failed to generate project: ${errorMsg}`);
+        vscode.window.showErrorMessage(`Failed to generate project: ${errorMsg}`);
     }
 }
 
@@ -881,11 +881,11 @@ function getWebviewContent(repoPath: string): string {
 <body>
     <div class="chat-container">
         <div class="repo-info">
-            📁 Repository: <code>${repoPath.replace(/\\/g, '/')}</code>
+            Repository: <code>${repoPath.replace(/\\/g, '/')}</code>
         </div>
         <div class="chat-messages" id="messages">
             <div class="message assistant">
-                👋 Welcome! Ask me questions about your codebase.
+                Welcome! Ask me questions about your codebase.
             </div>
         </div>
         <div class="input-area">
@@ -966,7 +966,7 @@ function getWebviewContent(repoPath: string): string {
                 sendBtn.disabled = false;
                 sendBtn.textContent = 'Send Question';
             } else if (message.command === 'error') {
-                addMessage('❌ Error: ' + message.error);
+                addMessage('Error: ' + message.error);
                 sendBtn.disabled = false;
                 sendBtn.textContent = 'Send Question';
             }
@@ -1000,7 +1000,7 @@ async function handleQuestion(panel: vscode.WebviewPanel, repoPath: string, ques
             
             // Add citations to answer
             if (response.data.citations && response.data.citations.length > 0) {
-                answerText += '\n\n📎 Citations:\n';
+                answerText += '\n\nCitations:\n';
                 response.data.citations.forEach((cit: any) => {
                     const fileName = path.basename(cit.file);
                     answerText += `  - ${fileName}:${cit.start}-${cit.end}\n`;
@@ -1178,7 +1178,7 @@ async function editSelectionWithAI(): Promise<void> {
             }
             const errorMsg = error.message || error.response?.data?.error || 'Unknown error';
             console.error('[edit] Error:', error);
-            vscode.window.showErrorMessage(`❌ Failed to edit code: ${errorMsg}`);
+            vscode.window.showErrorMessage(`Failed to edit code: ${errorMsg}`);
         }
     });
 }
@@ -1538,7 +1538,7 @@ async function generateTestsForSelection(): Promise<void> {
                 await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
                 console.log('[generateTests] Document shown successfully');
 
-                vscode.window.showInformationMessage(`✅ Tests generated! (${testMetadata?.lines || testCode.split('\n').length} lines)`);
+                vscode.window.showInformationMessage(`Tests generated! (${testMetadata?.lines || testCode.split('\n').length} lines)`);
             } catch (error: any) {
                 if (token.isCancellationRequested) {
                     return;
@@ -1554,7 +1554,7 @@ async function generateTestsForSelection(): Promise<void> {
                 }
                 const errorMsg = error.message || 'Unknown error';
                 console.error('[generateTests] Error:', error);
-                vscode.window.showErrorMessage(`❌ Failed to generate tests: ${errorMsg}`);
+                vscode.window.showErrorMessage(`Failed to generate tests: ${errorMsg}`);
             }
     });
 }
@@ -1665,7 +1665,7 @@ async function generateDocsForSelection(): Promise<void> {
                 });
                 await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside);
 
-                vscode.window.showInformationMessage(`✅ Documentation generated! (${docMetadata?.lines || documentation.split('\n').length} lines)`);
+                vscode.window.showInformationMessage(`Documentation generated! (${docMetadata?.lines || documentation.split('\n').length} lines)`);
             } catch (error: any) {
                 if (token.isCancellationRequested) {
                     return;
@@ -1676,7 +1676,7 @@ async function generateDocsForSelection(): Promise<void> {
         } catch (error: any) {
             const errorMsg = error.message || 'Unknown error';
             console.error('[generateDocs] Error:', error);
-            vscode.window.showErrorMessage(`❌ Failed to generate documentation: ${errorMsg}`);
+            vscode.window.showErrorMessage(`Failed to generate documentation: ${errorMsg}`);
         }
     });
 }
@@ -1786,7 +1786,7 @@ async function refactorSelection(): Promise<void> {
 
                 // Render markdown suggestions as HTML
                 panel.webview.html = getRefactoringSuggestionsHTMLFromMarkdown(suggestions);
-                vscode.window.showInformationMessage(`✅ Refactoring suggestions generated! (${suggestions.split('\n').length} lines)`);
+                vscode.window.showInformationMessage(`Refactoring suggestions generated! (${suggestions.split('\n').length} lines)`);
             } catch (error: any) {
                 if (token.isCancellationRequested) {
                     return;
@@ -1800,7 +1800,7 @@ async function refactorSelection(): Promise<void> {
             }
             const errorMsg = error.message || error.response?.data?.error || 'Unknown error';
             console.error('[refactor] Error:', error);
-            vscode.window.showErrorMessage(`❌ Failed to refactor: ${errorMsg}`);
+            vscode.window.showErrorMessage(`Failed to refactor: ${errorMsg}`);
         }
     });
 }
@@ -1938,7 +1938,7 @@ async function reviewSelection(): Promise<void> {
                 const overallQuality = summary.overall_quality || 'Unknown';
                 
                 vscode.window.showInformationMessage(
-                    `✅ Code review complete! Issues: ${totalIssues} (${criticalHigh} critical/high). Quality: ${overallQuality}`
+                    `Code review complete! Issues: ${totalIssues} (${criticalHigh} critical/high). Quality: ${overallQuality}`
                 );
             } catch (error: any) {
                 if (token.isCancellationRequested) {
@@ -1953,7 +1953,7 @@ async function reviewSelection(): Promise<void> {
             }
             const errorMsg = error.message || 'Unknown error';
             console.error('[review] Error:', error);
-            vscode.window.showErrorMessage(`❌ Failed to review code: ${errorMsg}`);
+            vscode.window.showErrorMessage(`Failed to review code: ${errorMsg}`);
         }
     });
 }
@@ -2067,7 +2067,7 @@ async function explainCode(): Promise<void> {
             }
             const errorMsg = error.message || error.response?.data?.error || 'Unknown error';
             console.error('[explain] Error:', error);
-            vscode.window.showErrorMessage(`❌ Failed to explain code: ${errorMsg}`);
+            vscode.window.showErrorMessage(`Failed to explain code: ${errorMsg}`);
         }
     });
 }
@@ -2245,12 +2245,7 @@ function getCodeReviewHTML(reviewReport: string, metadata: any): string {
         .replace(/^### (.*)$/gm, '<h3>$1</h3>')
         .replace(/^## (.*)$/gm, '<h2>$1</h2>')
         .replace(/^# (.*)$/gm, '<h1>$1</h1>')
-        .replace(/^## 🐛 Bugs Found/gm, '<h2>🐛 Bugs Found</h2>')
-        .replace(/^## 🔒 Security Issues/gm, '<h2>🔒 Security Issues</h2>')
-        .replace(/^## ⚡ Performance Issues/gm, '<h2>⚡ Performance Issues</h2>')
-        .replace(/^## 📋 Code Quality Issues/gm, '<h2>📋 Code Quality Issues</h2>')
-        .replace(/^## ✅ Positive Observations/gm, '<h2>✅ Positive Observations</h2>')
-        .replace(/^## 📊 Summary/gm, '<h2>📊 Summary</h2>');
+        ;
     
     // Add summary badge if available
     let summaryBadge = '';

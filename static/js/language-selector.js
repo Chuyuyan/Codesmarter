@@ -8,7 +8,7 @@ function createLanguageSelector() {
     
     const btn = document.createElement('button');
     btn.className = 'language-btn';
-    btn.innerHTML = '<span class="language-flag">🌐</span> <span id="currentLangText">Language</span>';
+    btn.innerHTML = '<span class="language-flag"></span> <span id="currentLangText">Language</span>';
     
     const dropdown = document.createElement('div');
     dropdown.className = 'language-dropdown';
@@ -95,13 +95,13 @@ function addLanguageSelectors() {
         if (!navbarPlaceholder.querySelector('.language-selector')) {
             const selector = createLanguageSelector();
             navbarPlaceholder.appendChild(selector);
-            console.log('[language-selector] ✅ Added to navbar');
+            console.log('[language-selector] Added to navbar');
         } else {
             console.log('[language-selector] Already exists in navbar');
         }
         return; // Success, don't add to other locations
     } else {
-        console.warn('[language-selector] ⚠️ languageSelectorPlaceholder not found!');
+        console.warn('[language-selector] languageSelectorPlaceholder not found!');
     }
     
     // Fallback: Add to auth status bar (home page) - if it exists
