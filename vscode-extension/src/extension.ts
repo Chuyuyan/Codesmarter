@@ -12,6 +12,29 @@ import { selectLanguage } from './i18n';
 const SERVER_URL = 'http://127.0.0.1:5050';
 
 /**
+ * The extension context, captured on activation.
+ *
+ * Auth tokens live in the context's secret storage, but most of the functions
+ * that call the backend are command handlers that never receive the context.
+ * Holding it here lets authHeaders() work from anywhere instead of threading
+ * the context through a dozen signatures.
+ */
+let extensionContext: vscode.ExtensionContext | undefined;
+
+/**
+ * Authorization header for backend calls, or {} when signed out.
+ *
+ * Every backend endpoint except /health and the auth routes requires a token,
+ * so this belongs on all of them — a request without it comes back 401.
+ */
+async function authHeaders(): Promise<Record<string, string>> {
+    if (!extensionContext) {
+        return {};
+    }
+    return getAuthHeaders(extensionContext);
+}
+
+/**
  * Helper function to handle Server-Sent Events (SSE) streaming from backend.
  * Parses SSE chunks and calls callbacks for different event types.
  */
@@ -26,11 +49,12 @@ async function streamSSE(
     },
     token?: vscode.CancellationToken
 ): Promise<void> {
+    const auth = await authHeaders();
     return new Promise((resolve, reject) => {
         const urlObj = new URL(url);
         const isHttps = urlObj.protocol === 'https:';
         const httpModule = isHttps ? https : http;
-        
+
         const postData = JSON.stringify(body);
         const options = {
             hostname: urlObj.hostname,
@@ -41,7 +65,8 @@ async function streamSSE(
                 'Content-Type': 'application/json',
                 'Content-Length': Buffer.byteLength(postData),
                 'Accept': 'text/event-stream',
-                'Cache-Control': 'no-cache'
+                'Cache-Control': 'no-cache',
+                ...auth
             }
         };
 
@@ -126,7 +151,10 @@ async function streamSSE(
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('Code Assistant extension is now active!');
-    
+
+    // Captured so authHeaders() can reach secret storage from any command.
+    extensionContext = context;
+
     // Show activation message
     setTimeout(() => {
         vscode.window.showInformationMessage('Code Assistant extension activated! Type "Code Assistant" in Command Palette.');
@@ -251,7 +279,8 @@ export function activate(context: vscode.ExtensionContext) {
                         num_completions: 1,
                         max_tokens: 200
                     }, {
-                        timeout: 10000 // 10 second timeout for completions
+                        timeout: 10000, // 10 second timeout for completions
+                        headers: await authHeaders()
                     });
 
                     // Check for cancellation
@@ -962,7 +991,8 @@ async function handleQuestion(panel: vscode.WebviewPanel, repoPath: string, ques
         // If autoDetect is true, backend will automatically detect the analysis type
         
         const response = await axios.post(`${SERVER_URL}/chat`, requestBody, {
-            timeout: 90000
+            timeout: 90000,
+            headers: await authHeaders()
         });
 
         if (response.data.ok) {
@@ -1973,7 +2003,8 @@ async function explainCode(): Promise<void> {
                     repo_dir: repoDir,
                     analysis_type: "explain"
                 }, {
-                    timeout: 60000
+                    timeout: 60000,
+                    headers: await authHeaders()
                 });
                 
                 if (token.isCancellationRequested) {
@@ -2090,7 +2121,8 @@ async function provideHoverTooltip(
                 repo_dir: repoDir,
                 analysis_type: "explain"
             }, {
-                timeout: 10000  // 10 second timeout for hover
+                timeout: 10000,  // 10 second timeout for hover
+                headers: await authHeaders()
             });
 
             if (response.data.ok && response.data.answer) {
