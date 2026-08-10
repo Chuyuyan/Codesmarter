@@ -7,6 +7,17 @@ from typing import Dict
 # Global registry for in-memory stores (used when privacy mode is enabled)
 _in_memory_stores: Dict[str, 'FaissStore'] = {}
 
+# One SentenceTransformer per model name, shared across FaissStore instances.
+# Stores are created per request; reloading ~90MB of weights on each search
+# would dominate the request time (and the memory) on a small server.
+_model_cache: Dict[str, SentenceTransformer] = {}
+
+
+def _get_model(model_name: str) -> SentenceTransformer:
+    if model_name not in _model_cache:
+        _model_cache[model_name] = SentenceTransformer(model_name)
+    return _model_cache[model_name]
+
 class FaissStore:
     def __init__(self, repo_id: str, base_dir: str = "data/index", in_memory: bool = False):
         """
@@ -34,9 +45,9 @@ class FaissStore:
         # Embedding model used to encode code chunks into vectors.
         # Loaded by name so sentence-transformers fetches/caches it automatically;
         # override with EMBEDDING_MODEL (a model name or a local path) if you host
-        # your own weights offline.
+        # your own weights offline. The instance is shared process-wide.
         model_name = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
-        self.model = SentenceTransformer(model_name)
+        self.model = _get_model(model_name)
 
 
         self.index = None

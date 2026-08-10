@@ -1,0 +1,40 @@
+# fly.toml app configuration file for codesmarter
+#
+# Same deployment shape as playkit: one machine, scale-to-zero, SQLite and all
+# other state on a single mounted volume.
+
+app = 'codesmarter'
+primary_region = 'yyz'
+
+[build]
+
+[env]
+  # Everything persistent — indexes, caches, clones, uploads, users.db — lives
+  # on the volume below. A deploy replaces the machine, not the data.
+  DATA_DIR = '/data'
+  DATABASE_PATH = '/data/users.db'
+  # Shared deployment: clients may not register server-local paths. Clones and
+  # uploads land under DATA_DIR, which the allowlist always permits, so the
+  # Git-URL and ZIP-upload intake paths are the only doors in.
+  ALLOWED_REPO_ROOTS = '/data'
+  SENTENCE_TRANSFORMERS_HOME = '/app/.model-cache'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+# A volume is pinned to one machine, so the app stays at a single machine —
+# two machines would mean two divergent databases and two divergent indexes.
+[[mounts]]
+  source = 'codesmarter_data'
+  destination = '/data'
+
+# torch + the embedding model need real memory; 512mb OOMs on the first encode.
+[[vm]]
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
