@@ -10,8 +10,8 @@ _in_memory_stores: Dict[str, 'FaissStore'] = {}
 class FaissStore:
     def __init__(self, repo_id: str, base_dir: str = "data/index", in_memory: bool = False):
         """
-        repo_id  : 用仓库名当索引子目录（例如 'my-portfolio'）
-        base_dir : 索引根目录（默认 data/index），app.py 会传入 f"{DATA_DIR}/index"
+        repo_id  : repository name, used as the index subdirectory (e.g. 'my-portfolio')
+        base_dir : root directory for indexes (default data/index); app.py passes f"{DATA_DIR}/index"
         in_memory: If True, store in RAM only (no disk writes). Used for privacy mode.
         """
         self.repo_id = repo_id
@@ -45,7 +45,7 @@ class FaissStore:
     def build(self, chunks):
         embeds = self.model.encode([c["snippet"] for c in chunks], normalize_embeddings=True)
         d = embeds.shape[1]
-        self.index = faiss.IndexFlatIP(d)  # 点积=余弦（归一化后）
+        self.index = faiss.IndexFlatIP(d)  # inner product = cosine (vectors are normalised)
         self.index.add(embeds.astype(np.float32))
         self.metas = chunks
         

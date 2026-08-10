@@ -1,24 +1,10 @@
-﻿# import os
-# from dotenv import load_dotenv
-# load_dotenv()
-
-# OPENAI_API_KEY  = os.getenv("OPENAI_API_KEY", "")
-# OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "")
-# OPENAI_MODEL    = os.getenv("OPENAI_MODEL", "qwen2.5-coder-7b-instruct")
-
-# CHUNK_LINES = 120          # fallback 切片行数
-# TOP_K_RG    = 20           # ripgrep 初筛
-# TOP_K_EMB   = 40           # 向量召回
-# TOP_K_FINAL = 6            # 返回给前端的证据条数
-# DATA_DIR    = "data"
-
-import os
+﻿import os
 from dotenv import load_dotenv
 
-# 加载 .env
+# Load .env
 load_dotenv()
 
-# === 模型配置 ===
+# === LLM configuration ===
 # Provider: "deepseek", "openai", "anthropic", "qwen", etc.
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "deepseek")
 
@@ -56,13 +42,13 @@ def get_default_model(provider):
 # Get default model based on provider, or use explicit LLM_MODEL env var
 LLM_MODEL = os.getenv("LLM_MODEL") or get_default_model(LLM_PROVIDER)
 
-# === 检索参数（默认值） ===
+# === Retrieval parameters (defaults) ===
 CHUNK_LINES = 120
 TOP_K_RG    = 20
 TOP_K_EMB   = 40
 TOP_K_FINAL = 6
 
-# === 数据路径 ===
+# === Data paths ===
 DATA_DIR = os.getenv("DATA_DIR", "data")
 
 # === Privacy Mode Configuration ===
@@ -70,7 +56,7 @@ DATA_DIR = os.getenv("DATA_DIR", "data")
 # Set PRIVACY_MODE=true in .env to enable
 PRIVACY_MODE = os.getenv("PRIVACY_MODE", "false").lower() in ("true", "1", "yes", "on")
 
-# === 文件过滤配置 ===
+# === File filtering ===
 # Default ignore patterns for indexing (similar to .gitignore)
 DEFAULT_IGNORE_PATTERNS = [
     # Dependencies

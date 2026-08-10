@@ -179,12 +179,6 @@ def account_page():
     """Serve account page."""
     return send_from_directory(STATIC_DIR, 'account.html')
 
-# repo_id_from_path is now imported from multi_repo module
-# Keeping for backward compatibility if needed elsewhere
-def repo_id_from_path_local(path: str) -> str:
-    return Path(path).resolve().name  # 简单用目录名作 id
-
-# 在 backend/app.py 顶部 app = Flask(__name__) 下面加
 @app.get("/health")
 def health():
     return jsonify(ok=True, port=5050)
@@ -613,7 +607,7 @@ def index_repo():
         store.build(chunks)
         print(f"[index_repo] Index built successfully")
         
-        # 缓存切片（可选）
+        # Reserve a per-repo metadata directory
         Path(f"{DATA_DIR}/repos/{rid}").mkdir(parents=True, exist_ok=True)
         
         # Start watching repository for changes (auto-sync)

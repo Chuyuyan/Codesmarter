@@ -5,10 +5,10 @@ from backend.config import TOP_K_RG, TOP_K_EMB
 
 def ripgrep_candidates(query: str, repo_dir: str, top_k=TOP_K_RG) -> List[Dict]:
     """
-    直接调用 rg，返回命中所在行号附近的短片段（降噪 + 近场）。
-    rg 参数说明：
-      -n 行号； -H 文件名； --no-heading 纯行； -S 大小写不敏感
-      --iglob 用于排除文件模式
+    Shell out to rg and return the matching lines as short fragments.
+    rg flags used:
+      -n line numbers; -H file names; -S smart-case matching
+      --iglob excludes dependency / build / VCS directories
     """
     try:
         # Build ripgrep command with ignore patterns
@@ -65,7 +65,8 @@ def ripgrep_candidates(query: str, repo_dir: str, top_k=TOP_K_RG) -> List[Dict]:
 
 def fuse_results(rg_hits: List[Dict], vec_hits: List[Dict], top_k=6) -> List[Dict]:
     """
-    简单融合：如果 vec 命中文件在 rg 命中列表，加一点权重；同文件近场优先。
+    Simple fusion: a vector hit whose file also appears in the ripgrep
+    results gets a small score boost, so exact keyword matches surface first.
     """
     rg_files = {h["file"] for h in rg_hits}
     scored = []
