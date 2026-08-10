@@ -43,7 +43,6 @@ function displayUserProfile(user) {
     // Update profile display
     document.getElementById('profileUsername').textContent = user.username || '-';
     document.getElementById('profileEmail').textContent = user.email || '-';
-    document.getElementById('profilePhone').textContent = user.phone_number || 'Not set';
     
     // Format date
     if (user.created_at) {
@@ -62,10 +61,6 @@ function displayUserProfile(user) {
     // Pre-fill update form
     document.getElementById('updateUsername').value = user.username || '';
     document.getElementById('updateEmail').value = user.email || '';
-    const phoneInput = document.getElementById('updatePhone');
-    if (phoneInput) {
-        phoneInput.value = user.phone_number || '';
-    }
 }
 
 // Navigation
@@ -127,11 +122,9 @@ function setupForms() {
             
             clearError('updateUsernameError');
             clearError('updateEmailError');
-            clearError('updatePhoneError');
 
             const username = document.getElementById('updateUsername').value.trim();
             const email = document.getElementById('updateEmail').value.trim();
-            const phoneNumber = document.getElementById('updatePhone')?.value.trim() || '';
 
             // Validation
             if (username && !validateUsername(username)) {
@@ -144,13 +137,7 @@ function setupForms() {
                 return;
             }
 
-            // Validate phone number format (E.164) if provided
-            if (phoneNumber && !/^\+[1-9]\d{1,14}$/.test(phoneNumber)) {
-                showError('updatePhoneError', 'Phone number must be in E.164 format (e.g., +1234567890)');
-                return;
-            }
-
-            if (!username && !email && !phoneNumber) {
+            if (!username && !email) {
                 showAccountMessage('Please enter at least one field to update', 'error');
                 return;
             }
@@ -161,13 +148,6 @@ function setupForms() {
                 const updateData = {};
                 if (username) updateData.username = username;
                 if (email) updateData.email = email;
-                // Allow setting or clearing phone number
-                if (phoneNumber) {
-                    updateData.phone_number = phoneNumber;
-                } else if (document.getElementById('updatePhone')) {
-                    // Allow clearing phone number by sending null
-                    updateData.phone_number = null;
-                }
 
                 const result = await apiCall('/auth/me', {
                     method: 'PUT',

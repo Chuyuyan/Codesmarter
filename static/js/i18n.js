@@ -101,10 +101,7 @@ const i18n = {
             'deleteAccountBtn': 'Delete My Account',
             'activeSessions': 'Active Sessions',
             'loggedInOnDevice': 'You are currently logged in on this device',
-            'phoneNumber': 'Phone Number',
             'notSet': 'Not set',
-            'phoneNumberDesc': 'Optional: Add phone number to receive SMS password reset links',
-            'phoneNumberFormat': 'Phone Number (E.164 format: +1234567890)',
             
             // Messages
             'loginSuccessful': 'Login successful! Redirecting...',
@@ -114,7 +111,7 @@ const i18n = {
             'accountDeleted': 'Account deleted successfully',
             'resetLinkSent': 'If an account with that email exists, a password reset link has been sent.',
             'developmentMode': 'Development Mode',
-            'emailSmsNotConfigured': 'Email/SMS sending not configured. Token shown for development/testing.'
+            'emailNotConfigured': 'Email sending not configured. Token shown for development/testing.'
         },
         zh: {
             // Common
@@ -211,10 +208,7 @@ const i18n = {
             'deleteAccountBtn': '删除我的账户',
             'activeSessions': '活动会话',
             'loggedInOnDevice': '您当前在此设备上登录',
-            'phoneNumber': '电话号码',
             'notSet': '未设置',
-            'phoneNumberDesc': '可选：添加电话号码以接收短信密码重置链接',
-            'phoneNumberFormat': '电话号码 (E.164 格式: +1234567890)',
             
             // Messages
             'loginSuccessful': '登录成功！正在跳转...',
@@ -224,7 +218,7 @@ const i18n = {
             'accountDeleted': '账户删除成功',
             'resetLinkSent': '如果该邮箱存在账户，密码重置链接已发送。',
             'developmentMode': '开发模式',
-            'emailSmsNotConfigured': '未配置邮件/短信发送。显示令牌用于开发/测试。'
+            'emailNotConfigured': '未配置邮件发送。显示令牌用于开发/测试。'
         }
     },
     

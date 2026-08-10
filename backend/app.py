@@ -2961,7 +2961,6 @@ def update_current_user():
     - email: New email (optional)
     - password: New password (optional)
     - username: New username (optional)
-    - phone_number: New phone number in E.164 format (optional, e.g., +1234567890)
     
     Returns:
     - Updated user data
@@ -3028,7 +3027,7 @@ def forgot_password():
         result = user_auth.request_password_reset(email)
         
         # Log the result for debugging
-        print(f"[forgot-password] Result: ok={result.get('ok')}, email_sent={result.get('email_sent')}, sms_sent={result.get('sms_sent')}")
+        print(f"[forgot-password] Result: ok={result.get('ok')}, email_sent={result.get('email_sent')}")
         
         return jsonify(result), 200
     except Exception as e:

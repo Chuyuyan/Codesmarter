@@ -45,16 +45,6 @@ def init_database(app: Flask):
         user_auth = UserAuth(db)
         user_auth.create_tables()
         
-        # Run migrations (add new columns if needed)
-        try:
-            from backend.modules.migrate_phone_number import migrate_phone_number_column
-            migrate_phone_number_column()
-        except ImportError:
-            # Migration module doesn't exist yet - that's okay
-            pass
-        except Exception as e:
-            print(f"[database] Migration warning: {e}")
-        
         print(f"[database] Database initialized at {db_path_normalized}")
     
     return db

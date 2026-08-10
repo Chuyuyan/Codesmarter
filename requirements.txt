@@ -23,4 +23,3 @@ requests
 # Runtime
 python-dotenv              # load configuration from .env
 watchdog                   # file-watching for incremental re-indexing
-twilio                     # optional: SMS notifications

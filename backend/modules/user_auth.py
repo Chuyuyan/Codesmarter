@@ -39,7 +39,6 @@ class User(db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    phone_number = db.Column(db.String(20), nullable=True, index=True)  # E.164 format: +1234567890
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
@@ -54,7 +53,6 @@ class User(db.Model):
             'id': self.id,
             'username': self.username,
             'email': self.email,
-            'phone_number': self.phone_number,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
             'is_active': self.is_active,
@@ -410,17 +408,6 @@ class UserAuth:
                     return {"ok": False, "error": "Username already taken"}
                 user.username = kwargs["username"]
             
-            if "phone_number" in kwargs:
-                # Allow setting or clearing phone number
-                phone = kwargs["phone_number"]
-                if phone is None or phone == "":
-                    user.phone_number = None
-                else:
-                    # Validate E.164 format (basic check)
-                    if not phone.startswith("+") or len(phone) < 8:
-                        return {"ok": False, "error": "Phone number must be in E.164 format (e.g., +1234567890)"}
-                    user.phone_number = phone
-            
             user.updated_at = datetime.utcnow()
             db.session.commit()
             
@@ -515,7 +502,6 @@ class UserAuth:
             reset_url = f"{base_url}/reset-password?token={reset_token}"
             
             email_sent = False
-            sms_sent = False
             
             # Try to send email
             try:
@@ -539,46 +525,24 @@ class UserAuth:
                 import traceback
                 traceback.print_exc()
             
-            # Try to send SMS if user has phone number
-            if user.phone_number:
-                try:
-                    from backend.modules.sms_sender import get_sms_sender
-                    sms_sender = get_sms_sender()
-                    sms_sender.base_url = base_url
-                    
-                    sms_result = sms_sender.send_password_reset_sms(
-                        to_number=user.phone_number,
-                        reset_token=reset_token,
-                        username=user.username
-                    )
-                    
-                    if sms_result.get("ok"):
-                        sms_sent = True
-                        print(f"[password_reset] Password reset SMS sent to {user.phone_number}")
-                except Exception as e:
-                    print(f"[password_reset] SMS sending failed: {str(e)}")
-            
-            # If either email or SMS was sent, return success
-            if email_sent or sms_sent:
+            if email_sent:
                 return {
                     "ok": True,
                     "message": "If an account with that email exists, a password reset link has been sent.",
-                    "email_sent": email_sent,
-                    "sms_sent": sms_sent
+                    "email_sent": True
                 }
-            
-            # Neither email nor SMS sent - show token for development
+
+            # Email not sent - show token for development
             print(f"[password_reset] Reset token for {email}: {reset_token}")
             print(f"[password_reset] Reset URL: {reset_url}")
-            
+
             return {
                 "ok": True,
                 "message": "If an account with that email exists, a password reset link has been sent.",
-                "token": reset_token,  # Development mode - shown when notifications not configured
+                "token": reset_token,  # Development mode - shown when email not configured
                 "reset_url": reset_url,
                 "email_sent": False,
-                "sms_sent": False,
-                "note": "Email/SMS sending not configured. Token shown for development/testing."
+                "note": "Email sending not configured. Token shown for development/testing."
             }
         except Exception as e:
             db.session.rollback()

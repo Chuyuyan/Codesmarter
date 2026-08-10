@@ -40,10 +40,8 @@ def test_password_reset():
                     print(f"[INFO] Reset URL: {data.get('reset_url')}")
                 if data.get("email_sent"):
                     print("[INFO] Email was sent")
-                if data.get("sms_sent"):
-                    print("[INFO] SMS was sent")
-                if not data.get("email_sent") and not data.get("sms_sent"):
-                    print("[INFO] Email/SMS not configured - token shown for development")
+                else:
+                    print("[INFO] Email not configured - token shown for development")
             else:
                 print(f"\n[ERROR] Request failed: {data.get('error')}")
         else:

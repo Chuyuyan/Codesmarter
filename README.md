@@ -101,8 +101,8 @@ backend/
   modules/          # parser (tree-sitter), vector_store (FAISS), search (hybrid),
                     # llm_api, cache, file_watcher, user_auth, … (~35 modules)
 vscode-extension/   # TypeScript VS Code client
-static/ templates/  # web UI
-scripts/            # DB migration / inspection utilities
+static/             # web UI
+templates/          # project scaffolds used by /generate_project
 tests/              # test scripts + fixtures
 docs/               # ARCHITECTURE.md — module map and request path
 ```
