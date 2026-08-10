@@ -728,14 +728,20 @@ def clone_and_index():
         
         # Sanitize repo name
         repo_name = secure_filename(repo_name)[:50]
-        
+        if not repo_name:
+            repo_name = f"repo_{uuid.uuid4().hex[:8]}"
+
         # Create clone directory
         clone_dir = Path(f"{DATA_DIR}/clones")
         clone_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Generate unique ID for this clone
+
+        # The clone lands in <clones>/<unique id>/<repo_name>. The last path
+        # segment matters: search and chat resolve a repo_dir to its index by
+        # directory basename, so the directory must carry the same name the
+        # index is stored under — otherwise a cloned repository indexes fine
+        # and is then unfindable forever after.
         clone_id = str(uuid.uuid4())[:8]
-        target_dir = clone_dir / clone_id
+        target_dir = clone_dir / clone_id / repo_name
         
         try:
             # Prepare Git URL with token if provided
