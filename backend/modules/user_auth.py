@@ -276,11 +276,16 @@ class UserAuth:
         
         # Create new user
         try:
+            # The first account on a fresh database is the admin — the person
+            # who stood the server up registers before anyone else can. Later
+            # accounts are regular users; server-wide switches (privacy mode,
+            # cache clearing) are admin-only.
             new_user = self.User(
                 username=username,
                 email=email,
                 password_hash=generate_password_hash(password),
-                is_active=True
+                is_active=True,
+                is_admin=(self.User.query.count() == 0)
             )
             
             db.session.add(new_user)
@@ -628,6 +633,24 @@ class UserAuth:
         except Exception as e:
             db.session.rollback()
             return {"ok": False, "error": f"Failed to reset password: {str(e)}"}
+
+
+def require_admin(f):
+    """
+    Decorator for endpoints that change server-wide state.
+
+    Stack under @require_auth (which sets request.current_user_id). Privacy
+    mode and the caches are global — one user flipping them flips them for
+    everyone — so those switches belong to the admin: the first account
+    registered on this database.
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        user = User.query.filter(User.id == request.current_user_id).first()
+        if user is None or not user.is_admin:
+            return jsonify({"ok": False, "error": "Admin access required"}), 403
+        return f(*args, **kwargs)
+    return decorated_function
 
 
 def require_auth(f):

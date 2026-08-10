@@ -46,7 +46,7 @@ from backend.modules.privacy import get_privacy_mode, is_privacy_mode_enabled
 from backend.modules.repo_generator import generate_repository
 from backend.config import DATA_DIR, TOP_K_EMB, TOP_K_FINAL, ALLOWED_REPO_ROOTS
 from backend.modules.database import init_database, db
-from backend.modules.user_auth import UserAuth, require_auth
+from backend.modules.user_auth import UserAuth, require_auth, require_admin
 from backend.modules.user_repo_helper import (
     verify_user_owns_repo, resolve_user_repo, resolve_user_file,
     resolve_under_roots
@@ -237,6 +237,7 @@ def list_repos():
 
 @app.post("/decompose")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def decompose():
     """
     Decompose a complex question into smaller sub-questions.
@@ -290,6 +291,7 @@ def decompose():
 
 @app.post("/agent")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def agent():
     """
     Unified agent endpoint with multi-step reasoning.
@@ -446,6 +448,7 @@ def agent():
 
 @app.post("/search_iterative")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def search_iterative():
     """
     Perform iterative search across a codebase using decomposed sub-questions.
@@ -735,13 +738,16 @@ def clone_and_index():
         clone_dir = Path(f"{DATA_DIR}/clones")
         clone_dir.mkdir(parents=True, exist_ok=True)
 
-        # The clone lands in <clones>/<unique id>/<repo_name>. The last path
-        # segment matters: search and chat resolve a repo_dir to its index by
-        # directory basename, so the directory must carry the same name the
-        # index is stored under — otherwise a cloned repository indexes fine
-        # and is then unfindable forever after.
+        # The clone lands in <clones>/<unique id>/<repo_name>-<unique id>.
+        # The last path segment matters twice over: search and chat resolve a
+        # repo_dir to its index by directory basename, so the directory must
+        # carry the exact name the index is stored under; and the suffix keeps
+        # two users' same-named repositories in separate indexes — without it,
+        # both would land in data/index/<name> and the second clone would
+        # overwrite (and leak into) the first user's index.
         clone_id = str(uuid.uuid4())[:8]
-        target_dir = clone_dir / clone_id / repo_name
+        rid = f"{repo_name}-{clone_id}"
+        target_dir = clone_dir / clone_id / rid
         
         try:
             # Prepare Git URL with token if provided
@@ -857,36 +863,8 @@ def clone_and_index():
             # Index the cloned repository
             print(f"[clone_and_index] Starting indexing...")
             
-            # Use provided repo_name if available, otherwise generate from path
-            try:
-                if repo_name and repo_name.strip():
-                    rid = secure_filename(repo_name.strip())[:50]
-                    if not rid:  # If sanitization removed everything
-                        rid = f"repo_{uuid.uuid4().hex[:8]}"
-                else:
-                    # Generate from repository path
-                    try:
-                        rid = repo_id_from_path(repo_path)
-                        # Sanitize the repo_id
-                        if rid:
-                            rid = secure_filename(rid)[:50]
-                            if not rid:  # If sanitization removed everything
-                                rid = f"repo_{uuid.uuid4().hex[:8]}"
-                        else:
-                            rid = f"repo_{uuid.uuid4().hex[:8]}"
-                    except Exception as e:
-                        print(f"[clone_and_index] Warning: Could not generate repo_id from path: {e}")
-                        rid = f"repo_{uuid.uuid4().hex[:8]}"
-                
-                # Ensure we have a valid repo_id
-                if not rid or len(rid.strip()) == 0:
-                    rid = f"repo_{uuid.uuid4().hex[:8]}"
-            except Exception as e:
-                print(f"[clone_and_index] Error generating repo_id: {e}")
-                import traceback
-                traceback.print_exc()
-                rid = f"repo_{uuid.uuid4().hex[:8]}"
-            
+            # rid was fixed before the clone: it names the directory, and the
+            # directory basename is how search finds the index.
             print(f"[clone_and_index] Repo ID: {rid}")
             
             # Slice repository
@@ -984,9 +962,12 @@ def upload_and_index():
         if not base:
             base = f"repo_{uuid.uuid4().hex[:8]}"
 
-        # Each upload gets its own directory so identically named uploads
-        # cannot collide on disk.
-        target_dir = (Path(DATA_DIR) / "uploads" / uuid.uuid4().hex[:8] / base).resolve()
+        # Each upload gets its own directory, and the suffix keeps same-named
+        # uploads from different users in separate indexes (the basename is the
+        # index name — see /clone_and_index).
+        upload_id = uuid.uuid4().hex[:8]
+        base = f"{base}-{upload_id}"
+        target_dir = (Path(DATA_DIR) / "uploads" / upload_id / base).resolve()
         target_dir.mkdir(parents=True, exist_ok=True)
 
         try:
@@ -1006,14 +987,14 @@ def upload_and_index():
             shutil.rmtree(target_dir, ignore_errors=True)
             return jsonify({"ok": False, "error": "File is not a valid ZIP archive"}), 400
 
-        # If the archive wraps everything in a single top-level folder
-        # (zipped-a-folder, the common case), index from inside it.
-        repo_root = target_dir
-        entries = [e for e in target_dir.iterdir() if not e.name.startswith("__MACOSX")]
-        if len(entries) == 1 and entries[0].is_dir():
-            repo_root = entries[0]
+        # Index from target_dir itself, wrapper folder and all: its basename is
+        # the index name, and search resolves a repo_dir to its index by that
+        # basename — descending into a wrapped folder would break the mapping.
+        # macOS zips carry an __MACOSX sidecar of AppleDouble files whose fake
+        # .py/.ts names would pollute the index; drop it before slicing.
+        shutil.rmtree(target_dir / "__MACOSX", ignore_errors=True)
 
-        repo_path = str(repo_root.resolve())
+        repo_path = str(target_dir.resolve())
         rid = base
 
         privacy_mode = get_privacy_mode()
@@ -1446,6 +1427,7 @@ Or continue this conversation and I'll help you build it step by step!""",
 
 @app.post("/refactor")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def refactor():
     """
     Dedicated refactoring endpoint with before/after examples.
@@ -1671,6 +1653,7 @@ def refactor():
 
 @app.post("/completion")
 @require_auth
+@rate_limit("completion", max_requests=120, time_window=60)
 def completion():
     """
     Inline code completion endpoint (like Cursor's Tab feature).
@@ -1772,6 +1755,7 @@ def completion():
 
 @app.post("/generate")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 @handle_errors()
 def generate():
     """
@@ -1874,6 +1858,7 @@ def generate():
 
 @app.post("/compose")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def compose():
     """
     Multi-file editing endpoint (Composer Mode).
@@ -1961,6 +1946,7 @@ def compose():
 
 @app.post("/generate_docs")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def generate_docs():
     """
     Documentation generation endpoint.
@@ -2089,6 +2075,7 @@ def generate_docs():
 
 @app.post("/edit")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def edit():
     """
     Direct code editing endpoint for editor-based AI editing.
@@ -2257,6 +2244,7 @@ def edit():
 
 @app.post("/review")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def review_endpoint():
     """
     Code review endpoint.
@@ -2402,6 +2390,7 @@ def review_endpoint():
 
 @app.post("/generate_tests")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 @handle_errors()
 def generate_tests_endpoint():
     """
@@ -2541,6 +2530,7 @@ def generate_tests_endpoint():
 
 @app.post("/answer")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 def answer():
     """Legacy endpoint - kept for backward compatibility"""
     try:
@@ -2589,6 +2579,7 @@ def cache_stats():
 
 @app.post("/cache/clear")
 @require_auth
+@require_admin
 def cache_clear():
     """
     Clear all caches or specific cache type.
@@ -2650,6 +2641,7 @@ def cache_clear():
 
 @app.post("/cache/cleanup")
 @require_auth
+@require_admin
 def cache_cleanup():
     """Remove expired cache entries from all caches."""
     try:
@@ -2689,6 +2681,7 @@ def privacy_status():
 
 @app.post("/privacy/enable")
 @require_auth
+@require_admin
 def privacy_enable():
     """Enable privacy mode (runtime)."""
     try:
@@ -2707,6 +2700,7 @@ def privacy_enable():
 
 @app.post("/privacy/disable")
 @require_auth
+@require_admin
 def privacy_disable():
     """Disable privacy mode (runtime)."""
     try:
@@ -2725,6 +2719,7 @@ def privacy_disable():
 
 @app.post("/privacy/clear")
 @require_auth
+@require_admin
 def privacy_clear():
     """
     Clear all stored data (indexes, caches) when privacy mode is enabled.
@@ -2744,6 +2739,7 @@ def privacy_clear():
 
 @app.post("/generate_project")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 @handle_errors()
 def generate_project():
     """
@@ -3245,6 +3241,7 @@ def reset_password():
 
 @app.post("/generate_repo")
 @require_auth
+@rate_limit("llm", max_requests=60, time_window=60)
 @handle_errors()
 def generate_repo():
     """
