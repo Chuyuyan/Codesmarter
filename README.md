@@ -10,6 +10,12 @@ A Cursor-like AI coding assistant, built from scratch — it indexes a codebase,
 retrieves the most relevant code for a question, and uses an LLM to answer,
 refactor, and generate code, through both a **web UI** and a **VS Code extension**.
 
+**Live demo:** [codesmarter.fly.dev](https://codesmarter.fly.dev) — register,
+then point it at any public Git URL (or upload a ZIP) and search the code by
+meaning. The hosted instance runs in shared mode: code comes in by clone or
+upload only, per-user isolation is enforced, and the first cold request takes
+about ten seconds while the machine wakes.
+
 > A personal project to understand how tools like Cursor and Copilot actually work
 > under the hood: semantic code chunking, hybrid retrieval, and LLM orchestration —
 > end to end, no framework doing the hard parts for me.
@@ -153,9 +159,10 @@ directory name stay distinct.
 python -m pytest tests/test_smoke.py tests/test_repo_access.py -v
 ```
 
-Both run without the ML dependencies, so CI stays fast. The rest of `tests/`
-holds the exploratory scripts written while building the retrieval, chunking,
-and API layers.
+Both run without the ML dependencies, so CI stays fast. The manual probe
+scripts written while building each layer live in
+[`tests/exploratory/`](tests/exploratory/) — kept as a record, not part of the
+suite.
 
 ## Trade-offs & future work
 
