@@ -260,8 +260,8 @@ class UserAuth:
         if not email or "@" not in email:
             return {"ok": False, "error": "Invalid email address"}
         
-        if not password or len(password) < 6:
-            return {"ok": False, "error": "Password must be at least 6 characters"}
+        if not password or len(password) < 8:
+            return {"ok": False, "error": "Password must be at least 8 characters"}
         
         # Check if user already exists
         existing_user = self.User.query.filter(
@@ -591,8 +591,8 @@ class UserAuth:
             Dictionary with success status
         """
         # Validate password
-        if not new_password or len(new_password) < 6:
-            return {"ok": False, "error": "Password must be at least 6 characters"}
+        if not new_password or len(new_password) < 8:
+            return {"ok": False, "error": "Password must be at least 8 characters"}
         
         # Verify token
         reset_token = self.PasswordResetToken.query.filter_by(token=token).first()

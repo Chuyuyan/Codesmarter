@@ -48,11 +48,11 @@ export async function signup(context: vscode.ExtensionContext) {
         // Get password
         const password = await vscode.window.showInputBox({
             prompt: 'Choose a password',
-            placeHolder: 'Enter your password (min 6 characters)',
+            placeHolder: 'Enter your password (min 8 characters)',
             password: true,
             validateInput: (value) => {
-                if (!value || value.length < 6) {
-                    return 'Password must be at least 6 characters';
+                if (!value || value.length < 8) {
+                    return 'Password must be at least 8 characters';
                 }
                 return null;
             }

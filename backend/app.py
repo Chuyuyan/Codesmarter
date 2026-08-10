@@ -81,6 +81,12 @@ def before_request():
     g.user_auth = user_auth
 
 
+@app.errorhandler(RateLimitExceeded)
+def handle_rate_limit(e):
+    """A tripped limiter is a 429 with a JSON body, not a raw 500 page."""
+    return jsonify({"ok": False, "error": str(e) or "Rate limit exceeded"}), 429
+
+
 # ── Repository access guards ────────────────────────────────────────────────
 # Every endpoint that takes a `repo_dir` or `file_path` is handed an arbitrary
 # path by the caller. Without a check, an authenticated user could point the
@@ -133,62 +139,20 @@ def index():
 @app.route('/dashboard/', methods=['GET'])  # Also handle trailing slash
 def dashboard():
     """Serve dashboard page (main app) - authentication checked client-side"""
-    print(f"\n{'='*70}")
-    print(f"[CRITICAL] /dashboard ROUTE FUNCTION EXECUTED!")
-    print(f"{'='*70}\n")
     try:
-        print(f"\n[DEBUG] ========================================")
-        print(f"[DEBUG] /dashboard route CALLED")
-        print(f"[DEBUG] Request method: {request.method}")
-        print(f"[DEBUG] Request path: {request.path}")
-        print(f"[DEBUG] STATIC_DIR: {STATIC_DIR}")
-        print(f"[DEBUG] STATIC_DIR type: {type(STATIC_DIR)}")
-        print(f"[DEBUG] STATIC_DIR exists: {STATIC_DIR.exists()}")
-        dashboard_path = STATIC_DIR / 'dashboard.html'
-        print(f"[DEBUG] dashboard.html full path: {dashboard_path}")
-        print(f"[DEBUG] dashboard.html exists: {dashboard_path.exists()}")
-        
-        # List all files in static directory
-        if STATIC_DIR.exists():
-            static_files = list(STATIC_DIR.glob('*.html'))
-            print(f"[DEBUG] HTML files in static dir: {[f.name for f in static_files]}")
-        else:
-            print(f"[ERROR] STATIC_DIR does not exist!")
-            return jsonify({
-                "error": f"STATIC_DIR does not exist: {STATIC_DIR}",
-                "static_dir": str(STATIC_DIR),
-                "base_dir": str(BASE_DIR)
-            }), 500
-        
-        if not dashboard_path.exists():
-            print(f"[ERROR] dashboard.html not found at {dashboard_path}")
-            return jsonify({
-                "error": f"dashboard.html not found",
-                "path": str(dashboard_path),
-                "static_dir": str(STATIC_DIR),
-                "available_files": [f.name for f in static_files] if STATIC_DIR.exists() else []
-            }), 404
-        
-        print(f"[DEBUG] Sending dashboard.html file...")
+        if not (STATIC_DIR / 'dashboard.html').exists():
+            print(f"[dashboard] dashboard.html not found in {STATIC_DIR}")
+            return jsonify({"error": "dashboard.html not found"}), 404
+
         response = send_from_directory(STATIC_DIR, 'dashboard.html')
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
-        print(f"[DEBUG] /dashboard response sent successfully (status: {response.status_code})")
-        print(f"[DEBUG] ========================================\n")
         return response
     except Exception as e:
-        print(f"\n[ERROR] ========================================")
-        print(f"[ERROR] Exception in /dashboard route: {e}")
-        import traceback
-        error_trace = traceback.format_exc()
-        print(f"[ERROR] Traceback:\n{error_trace}")
-        print(f"[ERROR] ========================================\n")
-        return jsonify({
-            "error": str(e),
-            "type": type(e).__name__,
-            "traceback": error_trace
-        }), 500
+        print(f"[dashboard] Error: {e}")
+        print(f"[dashboard] Traceback:\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/login')
 def login_page():
@@ -302,7 +266,7 @@ def decompose():
         error_trace = traceback.format_exc()
         print(f"[decompose] Error: {error_msg}")
         print(f"[decompose] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/agent")
@@ -458,7 +422,7 @@ def agent():
         error_trace = traceback.format_exc()
         print(f"[agent] Error: {error_msg}")
         print(f"[agent] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/search_iterative")
@@ -539,7 +503,7 @@ def search_iterative():
         error_trace = traceback.format_exc()
         print(f"[search_iterative] Error: {error_msg}")
         print(f"[search_iterative] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/index_repo")
@@ -668,7 +632,7 @@ def index_repo():
         error_trace = traceback.format_exc()
         print(f"[index_repo] Error: {error_msg}")
         print(f"[index_repo] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/clone_and_index")
@@ -765,7 +729,12 @@ def clone_and_index():
             
             if result.returncode != 0:
                 error_msg = result.stderr or result.stdout or "Unknown error"
-                
+                # git's "unable to access '<url>'" messages quote the URL it was
+                # given — which here carries the token. Redact before this text
+                # reaches a response or a log line.
+                if token:
+                    error_msg = error_msg.replace(token, "***")
+
                 # Provide helpful error messages
                 if "fatal: repository" in error_msg.lower() or "not found" in error_msg.lower():
                     return jsonify({
@@ -816,7 +785,17 @@ def clone_and_index():
                 if target_dir.exists():
                     shutil.rmtree(target_dir, ignore_errors=True)
                 raise Exception(f"Repository path does not exist: {repo_path}")
-            
+
+            # git stores the clone URL — token included — in .git/config as
+            # origin's URL. The token was only ever needed for this one fetch,
+            # so point origin back at the clean URL instead of keeping a
+            # credential on disk for as long as the clone exists.
+            if token:
+                subprocess.run(
+                    ['git', '-C', repo_path, 'remote', 'set-url', 'origin', git_url],
+                    capture_output=True, timeout=30
+                )
+
             print(f"[clone_and_index] Repository root: {repo_path}")
             
             # Check privacy mode
@@ -927,7 +906,7 @@ def clone_and_index():
         error_trace = traceback.format_exc()
         print(f"[clone_and_index] Error: {error_msg}")
         print(f"[clone_and_index] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/search")
@@ -1310,7 +1289,7 @@ Or continue this conversation and I'll help you build it step by step!""",
         error_trace = traceback.format_exc()
         print(f"[chat] Error: {error_msg}")
         print(f"[chat] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/refactor")
@@ -1535,7 +1514,7 @@ def refactor():
         error_trace = traceback.format_exc()
         print(f"[refactor] Error: {error_msg}")
         print(f"[refactor] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/completion")
@@ -1636,7 +1615,7 @@ def completion():
         error_trace = traceback.format_exc()
         print(f"[completion] Error: {error_msg}")
         print(f"[completion] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/generate")
@@ -1738,7 +1717,7 @@ def generate():
         error_trace = traceback.format_exc()
         print(f"[generate] Error: {error_msg}")
         print(f"[generate] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/compose")
@@ -1825,7 +1804,7 @@ def compose():
         error_trace = traceback.format_exc()
         print(f"[compose] Error: {error_msg}")
         print(f"[compose] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/generate_docs")
@@ -1953,7 +1932,7 @@ def generate_docs():
         error_trace = traceback.format_exc()
         print(f"[generate_docs] Error: {error_msg}")
         print(f"[generate_docs] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/edit")
@@ -2121,7 +2100,7 @@ def edit():
         error_trace = traceback.format_exc()
         print(f"[edit] Error: {error_msg}")
         print(f"[edit] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/review")
@@ -2266,7 +2245,7 @@ def review_endpoint():
         error_trace = traceback.format_exc()
         print(f"[review] Error: {error_msg}")
         print(f"[review] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/generate_tests")
@@ -2405,7 +2384,7 @@ def generate_tests_endpoint():
         error_trace = traceback.format_exc()
         print(f"[generate_tests] Error: {error_msg}")
         print(f"[generate_tests] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 @app.post("/answer")
@@ -2846,7 +2825,7 @@ def generate_project():
         error_trace = traceback.format_exc()
         print(f"[generate_project] Error: {error_msg}")
         print(f"[generate_project] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 # ============================================================================
@@ -2854,6 +2833,7 @@ def generate_project():
 # ============================================================================
 
 @app.post("/auth/register")
+@rate_limit("auth_register", max_requests=10, time_window=60)
 @handle_errors()
 def register():
     """
@@ -2862,7 +2842,7 @@ def register():
     Accepts:
     - username: Unique username (required, min 3 chars)
     - email: Unique email address (required)
-    - password: Password (required, min 6 chars)
+    - password: Password (required, min 8 chars)
     
     Returns:
     - User data and success message
@@ -2888,6 +2868,7 @@ def register():
 
 
 @app.post("/auth/login")
+@rate_limit("auth_login", max_requests=10, time_window=60)
 @handle_errors()
 def login():
     """
@@ -2936,10 +2917,10 @@ def get_current_user():
         user = user_auth.get_user_by_id(user_id)
         
         if not user:
-            print(f"[auth/me] ❌ User {user_id} not found in database")
+            print(f"[auth/me] User {user_id} not found in database")
             return jsonify({"ok": False, "error": "User not found"}), 404
         
-        print(f"[auth/me] ✅ User found: {user.username} (ID: {user.id})")
+        print(f"[auth/me] User found: {user.username} (ID: {user.id})")
         return jsonify({
             "ok": True,
             "user": user.to_dict()
@@ -3005,6 +2986,7 @@ def delete_current_user():
 
 
 @app.post("/auth/forgot-password")
+@rate_limit("auth_forgot", max_requests=5, time_window=60)
 @handle_errors()
 def forgot_password():
     """
@@ -3066,6 +3048,7 @@ def verify_reset_token():
 
 
 @app.post("/auth/reset-password")
+@rate_limit("auth_reset", max_requests=10, time_window=60)
 @handle_errors()
 def reset_password():
     """
@@ -3073,7 +3056,7 @@ def reset_password():
     
     Accepts:
     - token: Reset token string
-    - password: New password (min 6 characters)
+    - password: New password (min 8 characters)
     
     Returns:
     - Success status
@@ -3187,7 +3170,7 @@ def generate_repo():
         error_trace = traceback.format_exc()
         print(f"[generate_repo] Error: {error_msg}")
         print(f"[generate_repo] Traceback:\n{error_trace}")
-        return jsonify({"ok": False, "error": error_msg, "traceback": error_trace}), 500
+        return jsonify({"ok": False, "error": error_msg}), 500
 
 
 # Cleanup function for graceful shutdown

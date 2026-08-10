@@ -50,7 +50,7 @@ Provide a comprehensive review report in the following format:
   - Issue: [detailed explanation]
   - Fix: [suggested improvement]
 
-## ✅ Positive Observations
+## Positive Observations
 - [What's good about the code]
 
 ## 📊 Summary

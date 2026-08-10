@@ -198,7 +198,7 @@ function setupForms() {
             }
 
             if (!validatePassword(newPassword)) {
-                showError('newPasswordError', 'Password must be at least 6 characters');
+                showError('newPasswordError', 'Password must be at least 8 characters');
                 hasErrors = true;
             }
 

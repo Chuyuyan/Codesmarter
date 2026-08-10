@@ -132,7 +132,7 @@ function validateEmail(email) {
 }
 
 function validatePassword(password) {
-    return password.length >= 6;
+    return password.length >= 8;
 }
 
 function validateUsername(username) {
@@ -280,7 +280,7 @@ if (registerForm) {
         }
         
         if (!validatePassword(password)) {
-            showError('regPasswordError', 'Password must be at least 6 characters');
+            showError('regPasswordError', 'Password must be at least 8 characters');
             hasErrors = true;
         }
         
@@ -452,7 +452,7 @@ function setupRealTimeValidation() {
         regPassword.addEventListener('input', () => {
             const value = regPassword.value;
             if (value && !validatePassword(value)) {
-                showError('regPasswordError', 'Password must be at least 6 characters');
+                showError('regPasswordError', 'Password must be at least 8 characters');
             } else {
                 clearError('regPasswordError');
             }
