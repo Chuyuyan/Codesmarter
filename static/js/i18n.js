@@ -19,6 +19,15 @@ const i18n = {
             
             // Home Page
             'codeAnalysisAssistant': 'Codesmarter',
+            'searchCode': 'Search Code',
+            'searchCodeDesc': 'Hybrid semantic + keyword search over an indexed repository. Describe what the code does, or paste an exact identifier — no LLM key required.',
+            'searchQueryLabel': 'Query:',
+            'searchBtn': 'Search',
+            'searching': 'Searching...',
+            'searchNeedsBoth': 'Enter a repository path and a query',
+            'searchNoResults': 'No results — is this repository indexed?',
+            'matchSemantic': 'semantic',
+            'matchKeyword': 'keyword',
             'analyzeYourCodebase': 'Analyze your codebase with AI - like Cursor',
             'indexRepository': 'Index Repository',
             'indexRepositoryDesc': 'Index your repository to enable code analysis. This creates a searchable index of your codebase.',
@@ -126,6 +135,15 @@ const i18n = {
             
             // Home Page
             'codeAnalysisAssistant': 'Codesmarter',
+            'searchCode': '搜索代码',
+            'searchCodeDesc': '对已索引仓库做语义 + 关键词混合检索。可以描述代码的功能，也可以直接粘贴标识符——无需 LLM key。',
+            'searchQueryLabel': '查询：',
+            'searchBtn': '搜索',
+            'searching': '搜索中...',
+            'searchNeedsBoth': '请输入仓库路径和查询内容',
+            'searchNoResults': '没有结果——该仓库已经索引了吗？',
+            'matchSemantic': '语义',
+            'matchKeyword': '关键词',
             'analyzeYourCodebase': '使用 AI 分析您的代码库 - 类似 Cursor',
             'indexRepository': '索引仓库',
             'indexRepositoryDesc': '索引您的仓库以启用代码分析。这将创建您代码库的可搜索索引。',

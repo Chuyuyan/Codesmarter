@@ -204,6 +204,16 @@ function getAuthHeaders() {
 // Export for use in other scripts
 window.getAuthHeaders = getAuthHeaders;
 
+// After any successful indexing, drop the repository path into the search and
+// chat sections so the next step is one click away.
+function fillRepoPath(path) {
+    if (!path) return;
+    ['search-repo-dir', 'chat-repo-dir'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = path;
+    });
+}
+
 // Helper function to show status messages
 function showStatus(elementId, message, type) {
     const statusEl = document.getElementById(elementId);
@@ -304,6 +314,7 @@ async function handleCloneAndIndex() {
             showStatus('clone-status', 
                 `Successfully cloned and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
                 'success');
+            fillRepoPath(data.cloned_path);
             // Clear inputs
             document.getElementById('git-url').value = '';
             document.getElementById('git-repo-name').value = '';
@@ -380,6 +391,7 @@ document.getElementById('upload-btn').addEventListener('click', async () => {
             showStatus('upload-status', 
                 `Successfully uploaded and indexed! Found ${data.chunks} chunks. Repository: ${data.repo_name || data.repo_id}`, 
                 'success');
+            fillRepoPath(data.repo_path);
             // Clear file input
             fileInput.value = '';
             document.getElementById('repo-name').value = '';
@@ -421,6 +433,7 @@ document.getElementById('index-btn').addEventListener('click', async () => {
             showStatus('index-status', 
                 `Successfully indexed! Found ${data.chunks} chunks. Repository ID: ${data.repo_id}`, 
                 'success');
+            fillRepoPath(repoDir);
         } else {
             showStatus('index-status', `Error: ${data.error}`, 'error');
         }
@@ -452,6 +465,76 @@ document.addEventListener('DOMContentLoaded', () => {
 // For now, chat will auto-detect language from existing code
 
 // Chat / Ask question
+// Hybrid code search — the retrieval core, no LLM involved.
+document.getElementById('search-btn')?.addEventListener('click', async () => {
+    const repoDir = document.getElementById('search-repo-dir').value.trim();
+    const query = document.getElementById('search-query').value.trim();
+    const t = (k, fallback) => {
+        const v = (typeof i18n !== 'undefined') ? i18n.t(k) : k;
+        return v === k ? fallback : v;
+    };
+
+    if (!repoDir || !query) {
+        showStatus('search-status', t('searchNeedsBoth', 'Enter a repository path and a query'), 'error');
+        return;
+    }
+
+    const btn = document.getElementById('search-btn');
+    const resultsEl = document.getElementById('search-results');
+    btn.disabled = true;
+    resultsEl.innerHTML = '';
+    showStatus('search-status', t('searching', 'Searching...'), 'loading');
+
+    try {
+        const apiBase = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '';
+        const response = await fetch(apiBase ? `${apiBase}/search` : '/search', {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ repo_dir: repoDir, query: query, k: 8 })
+        });
+        const data = await response.json();
+
+        if (!data.ok) {
+            showStatus('search-status', `Error: ${data.error}`, 'error');
+            return;
+        }
+
+        const results = data.results || [];
+        if (results.length === 0) {
+            showStatus('search-status', t('searchNoResults', 'No results — is this repository indexed?'), 'error');
+            return;
+        }
+
+        hideStatus('search-status');
+        resultsEl.innerHTML = results.map(r => {
+            const sources = (r.match_sources || []).map(src =>
+                `<span class="match-badge match-${src}">${src === 'semantic' ? t('matchSemantic', 'semantic') : t('matchKeyword', 'keyword')}</span>`
+            ).join('');
+            const location = `${escapeHtml(r.file)}:${r.start}-${r.end}`;
+            return `<div class="search-result">
+                <div class="search-result-header">
+                    <code class="search-result-path">${location}</code>${sources}
+                </div>
+                <pre class="search-result-snippet"><code>${escapeHtml(r.snippet || '')}</code></pre>
+            </div>`;
+        }).join('');
+    } catch (error) {
+        showStatus('search-status', `Network error: ${error.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+});
+
+document.getElementById('search-query')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('search-btn').click();
+});
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 document.getElementById('chat-btn').addEventListener('click', async () => {
     const repoDir = document.getElementById('chat-repo-dir').value.trim();
     const question = document.getElementById('question').value.trim();

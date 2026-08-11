@@ -304,3 +304,62 @@ pre code {
     }
 }
 
+
+/* ── Search results ─────────────────────────────────────────── */
+.search-result {
+    margin-top: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.search-result-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: #f7fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.search-result-path {
+    font-size: 0.85em;
+    color: #2d3748;
+    word-break: break-all;
+}
+
+.match-badge {
+    font-size: 0.72em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.match-semantic {
+    background: #ebf4ff;
+    color: #3182ce;
+}
+
+.match-keyword {
+    background: #f0fff4;
+    color: #2f855a;
+}
+
+.search-result-snippet {
+    margin: 0;
+    padding: 12px;
+    max-height: 260px;
+    overflow: auto;
+    font-size: 0.82em;
+    line-height: 1.5;
+    background: #1a202c;
+    color: #e2e8f0;
+}
+
+.search-result-snippet code {
+    background: none;
+    color: inherit;
+    padding: 0;
+}

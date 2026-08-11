@@ -100,14 +100,34 @@
                 </div>
             </section>
 
+            <!-- Search Section -->
+            <section class="card" id="search-section">
+                <h2 data-i18n="searchCode">Search Code</h2>
+                <p class="description" data-i18n="searchCodeDesc">Hybrid semantic + keyword search over an indexed repository. Describe what the code does, or paste an exact identifier — no LLM key required.</p>
+
+                <div class="form-group">
+                    <label for="search-repo-dir" data-i18n="repositoryPath">Repository Path:</label>
+                    <input type="text" id="search-repo-dir" placeholder="filled automatically after indexing">
+                </div>
+
+                <div class="form-group">
+                    <label for="search-query" data-i18n="searchQueryLabel">Query:</label>
+                    <input type="text" id="search-query" placeholder="where are passwords hashed?">
+                </div>
+
+                <button id="search-btn" class="btn btn-primary" data-i18n="searchBtn">Search</button>
+                <div id="search-status" class="status"></div>
+                <div id="search-results"></div>
+            </section>
+
             <!-- Chat Section -->
             <section class="card" id="chat-section">
                 <h2 data-i18n="askQuestions">Ask Questions About Your Code</h2>
                 <p class="description" data-i18n="askQuestionsDesc">Ask questions about your codebase and get AI-powered answers with code citations.</p>
-                
+
                 <div class="form-group">
                     <label for="chat-repo-dir" data-i18n="repositoryPath">Repository Path:</label>
-                    <input type="text" id="chat-repo-dir" placeholder="C:\Users\57811\my-portfolio" value="C:\Users\57811\my-portfolio">
+                    <input type="text" id="chat-repo-dir" placeholder="filled automatically after indexing">
                 </div>
 
                 <div class="form-group">
