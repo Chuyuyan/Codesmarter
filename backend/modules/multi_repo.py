@@ -106,7 +106,7 @@ def search_multiple_repos(
             # Hybrid search for this repo
             rg_results = ripgrep_candidates(query, repo_dir, top_k=TOP_K_RG)
             vec_results = store.query(query, k=TOP_K_EMB)
-            fused = fuse_results(rg_results, vec_results, top_k=top_k)
+            fused = fuse_results(rg_results, vec_results, top_k=top_k, metas=store.metas)
             
             # Add repo_id to each result
             for result in fused:

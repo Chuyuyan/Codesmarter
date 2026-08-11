@@ -1,8 +1,15 @@
 ﻿import os, faiss, json
 import numpy as np
-from sentence_transformers import SentenceTransformer
 from pathlib import Path
 from typing import Dict
+
+# sentence-transformers drags in torch — hundreds of MB the FAISS index logic
+# itself never touches. Import lazily so tests (and CI) can exercise this
+# module with a stub encoder injected into _model_cache instead.
+try:
+    from sentence_transformers import SentenceTransformer
+except ImportError:
+    SentenceTransformer = None
 
 # Global registry for in-memory stores (used when privacy mode is enabled)
 _in_memory_stores: Dict[str, 'FaissStore'] = {}
@@ -10,11 +17,16 @@ _in_memory_stores: Dict[str, 'FaissStore'] = {}
 # One SentenceTransformer per model name, shared across FaissStore instances.
 # Stores are created per request; reloading ~90MB of weights on each search
 # would dominate the request time (and the memory) on a small server.
-_model_cache: Dict[str, SentenceTransformer] = {}
+_model_cache: Dict[str, object] = {}
 
 
-def _get_model(model_name: str) -> SentenceTransformer:
+def _get_model(model_name: str):
     if model_name not in _model_cache:
+        if SentenceTransformer is None:
+            raise RuntimeError(
+                "sentence-transformers is not installed. Install the full "
+                "requirements to embed code (tests inject a stub model here)."
+            )
         _model_cache[model_name] = SentenceTransformer(model_name)
     return _model_cache[model_name]
 
@@ -155,6 +167,11 @@ class FaissStore:
         D, I = self.index.search(emb, k)
         out = []
         for idx, score in zip(I[0], D[0]):
+            # FAISS pads with -1 when k exceeds the index size; without this
+            # check, metas[-1] silently wraps around to the *last* chunk and a
+            # small repository returns the same result over and over.
+            if idx < 0:
+                continue
             m = self.metas[int(idx)]
             m2 = dict(m); m2["score_vec"] = float(score)
             out.append(m2)

@@ -44,7 +44,7 @@ LLM_MODEL = os.getenv("LLM_MODEL") or get_default_model(LLM_PROVIDER)
 
 # === Retrieval parameters (defaults) ===
 CHUNK_LINES = 120
-TOP_K_RG    = 20
+TOP_K_RG    = 60           # rg lines kept; many collapse into the same chunk
 TOP_K_EMB   = 40
 TOP_K_FINAL = 6
 

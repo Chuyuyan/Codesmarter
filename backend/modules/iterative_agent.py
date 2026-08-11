@@ -104,7 +104,7 @@ class IterativeSearchAgent:
         # Hybrid search: ripgrep + vector
         rg_results = ripgrep_candidates(query, str(self.repo_dir), top_k=TOP_K_RG)
         vec_results = self.store.query(query, k=TOP_K_EMB)
-        fused = fuse_results(rg_results, vec_results, top_k=top_k)
+        fused = fuse_results(rg_results, vec_results, top_k=top_k, metas=self.store.metas)
         
         # Add repo_id for consistency
         for result in fused:

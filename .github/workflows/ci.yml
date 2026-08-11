@@ -17,17 +17,22 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      # These suites cover the indexing pipeline (tree-sitter AST chunking) and
-      # the repository access guards — neither needs the heavy ML dependencies,
-      # so CI installs only what they import rather than the full
-      # requirements.txt (faiss + torch would add minutes for no extra coverage).
+      # The suites cover chunking (tree-sitter), access control, and the FAISS
+      # retrieval layer. faiss-cpu is a small wheel; torch is not needed — the
+      # vector-store tests inject a stub encoder, so CI still skips the one
+      # dependency that would add minutes (sentence-transformers/torch).
+      # The lexical-search tests shell out to rg; without it they skip, and a
+      # regression in the ripgrep parsing would sail through CI unnoticed.
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Install test dependencies
         run: |
-          pip install pytest python-dotenv \
+          pip install pytest python-dotenv faiss-cpu numpy \
             "tree-sitter>=0.23" "tree-sitter-python>=0.23" \
             "tree-sitter-javascript>=0.23" "tree-sitter-typescript>=0.23"
 
-      - name: Run smoke and access-control tests
-        run: python -m pytest tests/test_smoke.py tests/test_repo_access.py -v
+      - name: Run test suites
+        run: python -m pytest tests/ --ignore=tests/exploratory -v
         env:
           PYTHONPATH: ${{ github.workspace }}

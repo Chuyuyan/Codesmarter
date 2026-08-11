@@ -1035,7 +1035,7 @@ def upload_and_index():
         except Exception as e:
             print(f"[upload_and_index] Warning: Could not start auto-sync: {e}")
 
-        result = {"ok": True, "repo_id": rid, "repo_name": repo_name or rid, "chunks": len(chunks)}
+        result = {"ok": True, "repo_id": rid, "repo_name": repo_name or rid, "chunks": len(chunks), "repo_path": repo_path}
         print(f"[upload_and_index] Success: {result}")
         return jsonify(result)
     except Exception as e:
@@ -1148,7 +1148,7 @@ def search():
         store.load()
         rg = ripgrep_candidates(query, repo_dir)
         vec = store.query(query, k=TOP_K_EMB)
-        fused = fuse_results(rg, vec, top_k=k)
+        fused = fuse_results(rg, vec, top_k=k, metas=store.metas)
         
         # Cache the results (only if privacy mode allows)
         if use_search_cache:
@@ -1338,7 +1338,7 @@ Or continue this conversation and I'll help you build it step by step!""",
             print(f"[chat] Searching codebase...")
             rg_results = ripgrep_candidates(question, repo_dir)
             vec_results = store.query(question, k=TOP_K_EMB)
-            evidences = fuse_results(rg_results, vec_results, top_k=top_k)
+            evidences = fuse_results(rg_results, vec_results, top_k=top_k, metas=store.metas)
             
             # Add repo_id for consistency
             for evidence in evidences:
@@ -1554,7 +1554,7 @@ def refactor():
             print(f"[refactor] Searching for code to refactor: {query}")
             rg_results = ripgrep_candidates(query, repo_dir)
             vec_results = store.query(query, k=TOP_K_EMB)
-            evidences = fuse_results(rg_results, vec_results, top_k=top_k)
+            evidences = fuse_results(rg_results, vec_results, top_k=top_k, metas=store.metas)
             
             # Expand context for better refactoring suggestions (limit expansion for refactoring)
             # For refactoring, we want focused suggestions, so limit context expansion
