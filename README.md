@@ -55,10 +55,14 @@ diagram at the top of this file is the whole path end to end.
 
 **1. Hybrid retrieval (semantic + lexical).**
 Vector recall (FAISS `IndexFlatIP` over L2-normalised MiniLM embeddings = cosine
-similarity) is fused with `ripgrep` keyword hits. The fusion is deliberately
-simple and explainable: a vector hit whose file also appears in the ripgrep
-results gets a ranking boost, so exact symbol matches surface without throwing
-away semantic recall. This directly fixes the "`verifyToken` ranked below a
+similarity) is fused with `ripgrep` keyword hits by **reciprocal-rank fusion**:
+each search contributes `1/(60 + rank)` per result, so a chunk found by both
+outranks a chunk found by either alone — no score calibration between cosine
+similarity and keyword matching needed. ripgrep line hits are mapped to the
+indexed chunk containing them, so an exact identifier match can *introduce* a
+result vector recall missed entirely, not just re-rank what it found. Every
+result reports which search surfaced it (`match_sources`), and the search UI
+shows it as a badge. This directly fixes the "`verifyToken` ranked below a
 lookalike" failure above.
 
 **2. Syntax-aware chunking with tree-sitter.**
@@ -166,12 +170,14 @@ suite.
 
 ## Trade-offs & future work
 
-- **Fusion is intentionally simple** (file-overlap boost). A learned or
-  reciprocal-rank-fusion ranker would improve precision on large repos.
+- **RRF is unweighted.** Both searches count equally; a learned ranker (or
+  per-source weights tuned on real queries) would improve precision on large
+  repos.
 - **`IndexFlatIP` is exact** — great up to ~10⁵ chunks; a larger corpus would want
   an approximate FAISS index (IVF/HNSW).
-- **CI covers the parser layer only** — extending it to retrieval with a small
-  FAISS fixture (without pulling full torch into CI) is the next step.
+- **CI covers parsing, access control, and the FAISS layer** (with a stub
+  encoder, so torch stays out of CI). Embedding *quality* is still only
+  validated manually.
 
 ## Notes
 
